@@ -55,6 +55,11 @@ class SecurityAndSyncTests(unittest.TestCase):
             result = asyncio.run(CsrfOriginMiddleware(None).dispatch(request, call_next))
             self.assertEqual(result.status_code, 403)
 
+            scope["path"] = "/api/auth/refresh"
+            scope["headers"][0] = (b"cookie", b"ifnmg_refresh=test")
+            result = asyncio.run(CsrfOriginMiddleware(None).dispatch(Request(scope), call_next))
+            self.assertEqual(result.status_code, 403)
+
     def test_websocket_without_origin_is_rejected_in_production(self):
         with patch.object(settings, "APP_ENV", "production"):
             self.assertFalse(_websocket_origin_allowed(None))

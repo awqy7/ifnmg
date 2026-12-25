@@ -71,7 +71,7 @@ class CsrfOriginMiddleware(BaseHTTPMiddleware):
         if (
             request.method in {"POST", "PUT", "PATCH", "DELETE"}
             and request.url.path.startswith("/api/")
-            and request.cookies.get("ifnmg_token")
+            and (request.cookies.get("ifnmg_token") or request.cookies.get("ifnmg_refresh"))
             and not request.headers.get("authorization")
         ):
             origin = request.headers.get("origin")
