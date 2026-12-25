@@ -130,6 +130,14 @@ def clear_auth_cookie(response: Response):
     )
 
 
+def expired_session() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Sessão expirada. Faça login novamente.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
 async def get_current_user(
     request: Request,
     response: Response,
@@ -137,11 +145,7 @@ async def get_current_user(
     bearer: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Sessão expirada. Faça login novamente.",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    credentials_exception = expired_session()
 
     token_str = token or (bearer.credentials if bearer else None)
     # Fallback: tenta ler do cookie
@@ -241,6 +245,22 @@ async def moodle_login(
 
     token = create_access_token(user.id, int(user.session_version or 0))
     set_auth_cookie(response, token)
+    lifetime = timedelta(days=settings.REFRESH_EXPIRE_DAYS)
+    refresh = jwt.encode(
+        {
+            "sub": user.id,
+            "sv": int(user.session_version or 0),
+            "aud": "refresh",
+            "exp": datetime.now(timezone.utc) + lifetime,
+            "jti": secrets.token_hex(16),
+        },
+        settings.SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
+    response.set_cookie(
+        "ifnmg_refresh", refresh, httponly=True, secure=settings.APP_ENV == "production",
+        samesite="lax", max_age=int(lifetime.total_seconds()), path="/",
+    )
 
     return {
         "user": {
@@ -250,6 +270,43 @@ async def moodle_login(
             "moodle_connected": True,
         },
     }
+
+
+@router.post("/refresh")
+async def refresh_session(
+    request: Request,
+    response: Response,
+    bearer: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+):
+    client_ip = request.client.host if request.client else "unknown"
+    if not check_rate_limit(f"refresh:{client_ip}", 30, 60):
+        raise HTTPException(status_code=429, detail="Muitas tentativas. Aguarde um minuto.")
+
+    if request.headers.get("authorization"):
+        token = bearer.credentials if bearer else None
+    else:
+        token = request.cookies.get("ifnmg_refresh")
+    if not token:
+        raise expired_session()
+
+    try:
+        payload = jwt.decode(
+            token, settings.SECRET_KEY, algorithms=[ALGORITHM], audience="refresh",
+            options={"strict_aud": True, "require": ["sub", "sv", "exp"]},
+        )
+    except (InvalidTokenError, TypeError, ValueError, OverflowError):
+        raise expired_session() from None
+
+    if not isinstance(payload["sub"], str) or type(payload["sv"]) is not int:
+        raise expired_session()
+    user = db.query(User).filter(User.id == payload["sub"], User.is_active.is_(True)).first()
+    if not user or payload["sv"] != int(user.session_version or 0):
+        raise expired_session()
+
+    access = create_access_token(user.id, payload["sv"])
+    set_auth_cookie(response, access)
+    return {"access_jwt": access}
 
 
 @router.get("/me", response_model=dict)
@@ -328,4 +385,7 @@ async def logout(
     current_user.session_version = int(current_user.session_version or 0) + 1
     db.commit()
     clear_auth_cookie(response)
+    response.delete_cookie(
+        "ifnmg_refresh", httponly=True, secure=settings.APP_ENV == "production", samesite="lax",
+    )
     return {"message": "Sessão encerrada com sucesso"}
