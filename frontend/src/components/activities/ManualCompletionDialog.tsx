@@ -80,15 +80,15 @@ export default function ManualCompletionDialog({
         aria-modal="true"
         aria-labelledby="manual-completion-title"
         tabIndex={-1}
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/15 bg-ink-950/90 p-6 shadow-2xl backdrop-blur-2xl sm:rounded-3xl"
+        className="activity-sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/15 bg-folha text-tinta p-6 shadow-2xl backdrop-blur-2xl sm:rounded-3xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
                 alreadyCompleted
-                  ? "border-amber-400/30 bg-amber-500/15 text-amber-300"
-                  : "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+                  ? "border-amber-400/30 bg-amber-500/15 text-prazo"
+                  : "border-emerald-400/30 bg-emerald-500/15 text-campus"
               }`}
             >
               {alreadyCompleted ? <RotateCcw className="h-5 w-5" /> : <Users className="h-5 w-5" />}
@@ -96,11 +96,11 @@ export default function ManualCompletionDialog({
             <div>
               <h2
                 id="manual-completion-title"
-                className="font-display text-base font-bold text-white"
+                className="font-display text-base font-bold text-tinta"
               >
                 {alreadyCompleted ? "Reabrir atividade" : "Informar entrega pelo grupo"}
               </h2>
-              <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+              <p className="mt-1 line-clamp-2 text-sm text-grafite">
                 {activityTitle}
               </p>
             </div>
@@ -110,7 +110,7 @@ export default function ManualCompletionDialog({
             onClick={onClose}
             disabled={loading}
             aria-label="Fechar"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-grafite hover:bg-white/[0.08] hover:text-tinta disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -118,8 +118,8 @@ export default function ManualCompletionDialog({
 
         {alreadyCompleted ? (
           <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-            <p className="text-xs leading-relaxed text-amber-200">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-prazo" />
+            <p className="text-sm leading-relaxed text-prazo">
               A marcação local será removida. Caso o professor já tenha lançado a nota no Virtual2,
               ela continuará como concluída pelo Moodle.
             </p>
@@ -127,14 +127,14 @@ export default function ManualCompletionDialog({
         ) : (
           <div className="mt-5 space-y-4">
             <div className="flex items-start gap-3 rounded-2xl border border-sky-400/30 bg-sky-500/10 p-4">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
-              <p className="text-xs leading-relaxed text-sky-200">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-registro" />
+              <p className="text-sm leading-relaxed text-registro">
                 Esta ação remove o alerta de atraso no seu painel local sem submeter arquivos no Moodle.
               </p>
             </div>
 
             <fieldset>
-              <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-300">
+              <legend className="mb-2 text-sm font-bold text-grafite">
                 Motivo da Conclusão
               </legend>
               <div className="space-y-2">
@@ -146,7 +146,7 @@ export default function ManualCompletionDialog({
                       className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-all ${
                         selected
                           ? "border-emerald-400/40 bg-emerald-500/15"
-                          : "border-white/10 bg-white/[0.03] hover:border-white/20"
+                          : "border-linha bg-white/[0.03] hover:border-white/20"
                       }`}
                     >
                       <input
@@ -159,16 +159,16 @@ export default function ManualCompletionDialog({
                       />
                       <span
                         className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                          selected ? "border-emerald-400 bg-emerald-400" : "border-white/30"
+                          selected ? "border-campus bg-campus" : "border-grafite"
                         }`}
                       >
-                        {selected && <CheckCircle2 className="h-3.5 w-3.5 text-ink-950 font-bold" />}
+                        {selected && <CheckCircle2 className="h-3.5 w-3.5 text-sobre-campus font-bold" />}
                       </span>
                       <span>
-                        <span className={`block text-xs font-semibold ${selected ? "text-white" : "text-zinc-300"}`}>
+                        <span className={`block text-sm font-semibold ${selected ? "text-tinta" : "text-grafite"}`}>
                           {option.label}
                         </span>
-                        <span className="mt-0.5 block text-[11px] leading-relaxed text-zinc-400">
+                        <span className="mt-0.5 block text-sm leading-relaxed text-grafite">
                           {option.description}
                         </span>
                       </span>
@@ -181,9 +181,9 @@ export default function ManualCompletionDialog({
             <div>
               <label
                 htmlFor="manual-completion-note"
-                className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-300"
+                className="mb-1.5 block text-sm font-bold text-grafite"
               >
-                Observação <span className="font-normal text-zinc-500">(opcional)</span>
+                Observação <span className="font-normal text-grafite">(opcional)</span>
               </label>
               <input
                 id="manual-completion-note"
@@ -191,7 +191,7 @@ export default function ManualCompletionDialog({
                 maxLength={500}
                 onChange={(event) => setNote(event.target.value)}
                 placeholder="Ex.: Enviado pelo colega Pedro no grupo"
-                className="h-11 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-xs text-white placeholder:text-zinc-500 focus:border-emerald-400/50 focus:outline-none"
+                className="h-11 w-full rounded-xl border border-grafite bg-white/[0.04] px-3.5 text-sm text-tinta placeholder:text-grafite focus:border-emerald-400/50 focus:outline-none"
               />
             </div>
           </div>
@@ -214,7 +214,7 @@ export default function ManualCompletionDialog({
             variant={alreadyCompleted ? "outline" : "default"}
             className="flex-1"
           >
-            {loading && <CogSpinner size={14} className="text-ink-950" />}
+            {loading && <CogSpinner size={14} className="text-sobre-campus" />}
             {alreadyCompleted ? "Remover" : "Confirmar"}
           </Button>
         </div>

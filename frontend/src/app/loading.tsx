@@ -1,7 +1,3 @@
-'use client';
-
-import { InitialLoadingScreen } from '@/components/ui/ImmersiveLoader';
-
 export default function Loading() {
-  return <InitialLoadingScreen />;
+  return <p role="status" className="grid min-h-dvh place-items-center">Abrindo o app…</p>;
 }

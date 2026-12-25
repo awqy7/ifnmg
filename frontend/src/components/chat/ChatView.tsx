@@ -4,14 +4,9 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Glass } from "glisse";
 import {
   Sparkles,
-  Send,
   Plus,
   Bot,
   User as UserIcon,
-  Database,
-  FileText,
-  BookOpen,
-  Clock,
   Copy,
   Check,
   PanelLeft,
@@ -49,7 +44,7 @@ export default function ChatView({ initialPrompt, initialCourseId }: ChatViewPro
   const [messages, setMessages] = useState<any[]>([]);
   const [input, setInput] = useState(initialPrompt || "");
   const [loading, setLoading] = useState(false);
-  const [streamStarted, setStreamStarted] = useState(false);
+  const [, setStreamStarted] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);

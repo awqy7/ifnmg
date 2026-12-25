@@ -4,13 +4,12 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Glass } from "glisse";
 import {
   X,
-  Clock,
-  CheckCircle2,
+
   FileText,
   ExternalLink,
   Download,
   Bot,
-  Calendar,
+
   Send,
   Users,
   AlertTriangle,
@@ -26,7 +25,12 @@ import ManualCompletionDialog, { ManualCompletionReason } from "./ManualCompleti
 import SubmissionDialog from "./SubmissionDialog";
 import { Button } from "@/components/ui/button";
 
+import { Activity } from "@/lib/activity-order";
+import { Badge, fullDate } from "./ActivityRow";
+import { useOffline } from "@/hooks/use-offline";
+
 interface ActivityModalProps {
+  preview?: Activity;
   activityId: string | null;
   onClose: () => void;
   openChatWithContext?: (courseId?: string, prompt?: string) => void;
@@ -34,6 +38,7 @@ interface ActivityModalProps {
 
 export default function ActivityModal({
   activityId,
+  preview,
   onClose,
   openChatWithContext,
 }: ActivityModalProps) {
@@ -82,6 +87,8 @@ export default function ActivityModal({
     initialFocusRef: closeButtonRef,
   });
 
+  const offline = useOffline();
+  const summary = details ?? preview;
   if (!activityId) return null;
 
   const handleDownloadFile = async (file: any, index: number) => {
@@ -129,12 +136,6 @@ export default function ActivityModal({
   const isSubmitted = details?.status === "submitted";
   const isManualCompleted = details?.status === "manual_completed";
   const canSubmitToMoodle = details?.type === "assign" && !isSubmitted;
-  const isLate =
-    details?.status === "late" ||
-    (details?.status === "pending" &&
-      details?.due_date &&
-      new Date(details.due_date) < new Date());
-
   const handleManualCompletion = async (
     completed: boolean,
     reason: ManualCompletionReason,
@@ -206,137 +207,50 @@ export default function ActivityModal({
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
       className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/70 backdrop-blur-md sm:items-center sm:p-4"
     >
-      <Glass
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="activity-modal-title"
-        tabIndex={-1}
-        className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl border border-white/15 bg-ink-950/90 shadow-2xl backdrop-blur-2xl sm:max-h-[88vh] sm:rounded-3xl"
-      >
-        {/* Header */}
-        <div className="border-b border-white/[0.08] bg-white/[0.02] p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="chip chip-accent">
-                  {details?.course_name || "Disciplina IFNMG"}
-                </span>
-                <span className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-300">
-                  {details?.activity_type || details?.type || "Tarefa"}
-                </span>
-                {details && (
-                  <span
-                    className={`rounded-lg border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                      isLate
-                        ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
-                        : isSubmitted || isManualCompleted
-                        ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
-                        : "border-amber-400/30 bg-amber-500/10 text-amber-300"
-                    }`}
-                  >
-                    {isSubmitted ? "Entregue" : isManualCompleted ? "Grupo Entregou" : isLate ? "Atrasada" : "Pendente"}
-                  </span>
-                )}
-              </div>
-
-              <h2
-                id="activity-modal-title"
-                className="mt-3 font-display text-xl font-bold tracking-tight text-white sm:text-2xl"
-              >
-                {loading ? (
-                  <span className="inline-block h-6 w-2/3 animate-pulse rounded bg-white/[0.06]" />
-                ) : (
-                  details?.title
-                )}
-              </h2>
-            </div>
-
-            <button
-              ref={closeButtonRef}
-              onClick={onClose}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/[0.04] text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors"
-              aria-label="Fechar modal"
-            >
-              <X className="h-5 w-5" />
-            </button>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="activity-modal-title"
+        tabIndex={-1} className="activity-sheet max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-foco bg-folha text-tinta">
+        <div className="flex items-start justify-between gap-3 border-b border-linha p-5">
+          <div>
+            <h2 id="activity-modal-title" className="text-[1.375rem] font-bold">{summary?.title || "Atividade"}</h2>
+            {summary && <>
+              <p className="text-grafite">{summary.course_name} · {summary.activity_type || summary.type}</p>
+              <Badge status={summary.status} />
+              <p className="mt-2 tabular-nums">{fullDate(summary.due_date)}</p>
+            </>}
+            {offline && <p role="status">Sem conexão. Os detalhes podem estar incompletos.</p>}
           </div>
+          <button ref={closeButtonRef} onClick={onClose} className="grid shrink-0 place-items-center text-campus" aria-label="Fechar atividade"><X /></button>
         </div>
-
         {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-xs text-zinc-300 sm:p-6">
+        <div className="space-y-5 p-5 sm:p-6">
           {loading ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16">
-              <CogSpinner size={26} className="text-emerald-400" />
-              <p className="text-xs text-zinc-400">Carregando detalhes do Virtual2...</p>
+              <CogSpinner size={26} className="text-campus" />
+              <p role="status" className="text-base text-grafite">Carregando detalhes do Virtual2...</p>
             </div>
           ) : detailsError ? (
             <div role="alert" className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-400">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/15 text-atraso">
                 <AlertTriangle className="h-6 w-6" />
               </span>
-              <p className="max-w-sm text-xs text-rose-300">{detailsError}</p>
+              <p className="max-w-sm text-base text-atraso">{detailsError}</p>
               <Button type="button" variant="outline" size="sm" onClick={() => loadDetails(activityId)}>
                 Tentar novamente
               </Button>
             </div>
           ) : (
             <>
-              {/* Cards de Status, Prazo e Tempo */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Glass className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 backdrop-blur-md">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-400/30">
-                    <CheckCircle2 className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="eyebrow text-[9px]">Situação</p>
-                    <p className="mt-0.5 truncate text-xs font-bold text-white">
-                      {details?.status_text || (isLate ? "Atrasado" : "Pendente")}
-                    </p>
-                  </div>
-                </Glass>
-
-                <Glass className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 backdrop-blur-md">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-400/30">
-                    <Calendar className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="eyebrow text-[9px]">Data Limite</p>
-                    <p className="mt-0.5 truncate text-xs font-bold text-white">
-                      {details?.due_date
-                        ? new Date(details.due_date).toLocaleDateString("pt-BR", {
-                            day: "2-digit",
-                            month: "short",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })
-                        : "Sem prazo fixado"}
-                    </p>
-                  </div>
-                </Glass>
-
-                <Glass className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 backdrop-blur-md">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-zinc-300 border border-white/10">
-                    <Clock className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="eyebrow text-[9px]">Tempo Restante</p>
-                    <p className="mt-0.5 truncate text-xs font-bold text-white">
-                      {details?.time_remaining || "No prazo"}
-                    </p>
-                  </div>
-                </Glass>
-              </div>
-
+              {statusError && <p role="alert" className="text-atraso">{statusError}</p>}
+              {aiError && <p role="alert" className="text-atraso">{aiError}</p>}
               {isManualCompleted && (
                 <div className="flex items-start gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4">
-                  <Users className="h-5 w-5 shrink-0 text-sky-400" />
+                  <Users className="h-5 w-5 shrink-0 text-registro" />
                   <div>
-                    <p className="text-xs font-bold text-sky-300">
-                      Entrega realizada pelo grupo (marcada por você)
+                    <p className="text-base font-bold text-registro">
+                      Concluída manualmente
                     </p>
-                    <p className="mt-0.5 text-[11px] text-sky-200/80">
-                      Esta alteração reflete no seu painel local enquanto o professor não corrige no Moodle.
+                    <p className="mt-0.5 text-sm text-registro">
+                      A marcação manual não comprova a entrega no Virtual2.
                     </p>
                   </div>
                 </div>
@@ -344,11 +258,11 @@ export default function ActivityModal({
 
               {/* Enunciado e Instruções */}
               <section className="space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
-                  <FileText className="h-4 w-4 text-emerald-400" />
+                <div className="flex items-center gap-1.5 text-base font-bold  text-grafite">
+                  <FileText className="h-4 w-4 text-campus" />
                   <span>Enunciado & Instruções</span>
                 </div>
-                <Glass className="p-4 rounded-2xl border border-white/10 bg-white/[0.02] whitespace-pre-wrap leading-relaxed text-zinc-300 text-xs">
+                <Glass className="p-4 rounded-2xl border border-linha bg-white/[0.02] whitespace-pre-wrap leading-relaxed text-grafite text-base">
                   {details?.description || "Nenhuma instrução em texto cadastrada para esta atividade."}
                 </Glass>
               </section>
@@ -356,26 +270,26 @@ export default function ActivityModal({
               {/* Anexos */}
               {details?.files && details.files.length > 0 && (
                 <section className="space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-300">
-                    <Paperclip className="h-4 w-4 text-emerald-400" />
+                  <div className="flex items-center gap-1.5 text-base font-bold  text-grafite">
+                    <Paperclip className="h-4 w-4 text-campus" />
                     <span>Anexos da Atividade ({details.files.length})</span>
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {details.files.map((file: any, idx: number) => (
                       <Glass
                         key={idx}
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl border border-white/10 bg-white/[0.03] hover:border-emerald-400/40 transition-colors"
+                        className="flex items-center justify-between gap-3 p-3 rounded-xl border border-linha bg-white/[0.03] hover:border-emerald-400/40 transition-colors"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <FileText className="h-4 w-4 text-emerald-400 shrink-0" />
-                          <span className="truncate text-xs font-medium text-white">{file.name}</span>
+                          <FileText className="h-4 w-4 text-campus shrink-0" />
+                          <span className="break-words text-base font-medium text-tinta">{file.name}</span>
                         </div>
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDownloadFile(file, idx)}
                           disabled={downloadingFile === idx}
-                          className="h-8 px-2 text-emerald-400"
+                          className="h-8 px-2 text-campus"
                         >
                           {downloadingFile === idx ? <CogSpinner size={12} /> : <Download className="h-3.5 w-3.5" />}
                         </Button>
@@ -387,8 +301,8 @@ export default function ActivityModal({
 
               {/* Explicação da IA */}
               {explanation && (
-                <Glass className="overflow-hidden rounded-2xl border border-emerald-400/30 bg-emerald-500/[0.06] p-4 text-xs leading-relaxed text-zinc-200">
-                  <div className="flex items-center gap-2 font-bold text-emerald-300 mb-2">
+                <Glass className="overflow-hidden rounded-2xl border border-emerald-400/30 bg-emerald-500/[0.06] p-4 text-base leading-relaxed text-grafite">
+                  <div className="flex items-center gap-2 font-bold text-campus mb-2">
                     <Bot className="h-4 w-4" />
                     Orientação do Tutor IA
                   </div>
@@ -400,7 +314,7 @@ export default function ActivityModal({
         </div>
 
         {/* Footer */}
-        <div className="border-t border-white/[0.08] bg-white/[0.02] p-4 sm:px-6">
+        <div className="border-t border-linha bg-white/[0.02] p-4 sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               {!isSubmitted && details && (
@@ -409,10 +323,10 @@ export default function ActivityModal({
                   variant="outline"
                   size="sm"
                   onClick={() => setShowCompletionDialog(true)}
-                  className="text-xs gap-1.5"
+                  className="text-base gap-1.5"
                 >
-                  <Users className="h-3.5 w-3.5 text-zinc-400" />
-                  <span>{isManualCompleted ? "Reabrir Tarefa" : "Marcar Grupo Entregou"}</span>
+                  <Users className="h-3.5 w-3.5 text-grafite" />
+                  <span>{isManualCompleted ? "Reabrir atividade" : "Marcar como concluída"}</span>
                 </Button>
               )}
 
@@ -422,7 +336,7 @@ export default function ActivityModal({
                   variant="glass"
                   size="sm"
                   onClick={() => setShowSubmissionDialog(true)}
-                  className="text-xs gap-1.5 border-emerald-400/30 text-emerald-300"
+                  className="text-base gap-1.5 border-emerald-400/30 text-campus"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Enviar ao Virtual2</span>
@@ -435,12 +349,12 @@ export default function ActivityModal({
                 size="sm"
                 onClick={handleExplain}
                 disabled={!details || explaining}
-                className="text-xs gap-1.5 text-emerald-300 border-emerald-400/30"
+                className="text-base gap-1.5 text-campus border-emerald-400/30"
               >
                 {explaining ? (
-                  <CogSpinner size={12} className="text-emerald-400" />
+                  <CogSpinner size={12} className="text-campus" />
                 ) : (
-                  <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-campus" />
                 )}
                 <span>{explanation ? "Fechar IA" : "Explicar com IA"}</span>
               </Button>
@@ -451,9 +365,9 @@ export default function ActivityModal({
                   variant="ghost"
                   size="sm"
                   onClick={handleAskTutor}
-                  className="text-xs gap-1.5 text-zinc-300 hover:text-white"
+                  className="text-base gap-1.5 text-grafite hover:text-tinta"
                 >
-                  <MessageSquare className="h-3.5 w-3.5 text-emerald-400" />
+                  <MessageSquare className="h-3.5 w-3.5 text-campus" />
                   <span>Conversar</span>
                 </Button>
               )}
@@ -464,7 +378,7 @@ export default function ActivityModal({
                 href={details.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 text-xs font-bold text-ink-950 shadow-md transition-all hover:brightness-110 active:scale-95"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 text-base font-bold text-ink-950 shadow-md transition-all hover:brightness-110 active:scale-95"
               >
                 <span>Abrir no Moodle</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -472,7 +386,7 @@ export default function ActivityModal({
             )}
           </div>
         </div>
-      </Glass>
+      </div>
 
       <ManualCompletionDialog
         open={showCompletionDialog}

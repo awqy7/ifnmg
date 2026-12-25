@@ -9,7 +9,19 @@ module.exports = {
   ],
   theme: {
     extend: {
+      spacing: { margem: "1rem", regular: "2rem", secao: "1.5rem", horario: "4.75rem" },
       colors: {
+        "papel": "var(--papel)",
+        "folha": "var(--folha)",
+        "tinta": "var(--tinta)",
+        "grafite": "var(--grafite)",
+        "campus": "var(--campus)",
+        "sobre-campus": "var(--sobre-campus)",
+        "prazo": "var(--prazo)",
+        "atraso": "var(--atraso)",
+        "registro": "var(--registro)",
+        "linha": "var(--linha)",
+
         ink: {
           950: "#090b17",
           900: "#101426",
@@ -67,6 +79,7 @@ module.exports = {
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       borderRadius: {
+        selo: "6px", campo: "10px", foco: "16px",
         "4xl": "2rem",
         "5xl": "2.5rem",
       },

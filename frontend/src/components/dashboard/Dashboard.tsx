@@ -8,11 +8,11 @@ import DashboardHome from "@/components/dashboard/DashboardHome";
 import ActivityModal from "@/components/activities/ActivityModal";
 import NotificationSocket from "@/components/NotificationSocket";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
-import { CogSpinner } from "@/components/ui/CogSpinner";
+import { Activity } from "@/lib/activity-order";
 
 const LazyLoading = () => (
   <div className="flex min-h-64 items-center justify-center">
-    <CogSpinner size={26} className="text-accent" />
+    <p role="status">Carregando…</p>
   </div>
 );
 const ActivitiesView = dynamic(() => import("@/components/activities/ActivitiesView"), { loading: LazyLoading });
@@ -61,7 +61,7 @@ export default function Dashboard() {
     setCurrentView(view);
     window.history.pushState(null, "", view === "home" ? window.location.pathname : `#${view}`);
     setMobileMenuOpen(false);
-    mainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
   };
 
   const openChat = (courseId?: string, prompt?: string) => {
@@ -72,7 +72,9 @@ export default function Dashboard() {
     setMobileMenuOpen(false);
   };
 
-  const openActivityModal = (activityId: string) => {
+  const [preview, setPreview] = useState<Activity>();
+  const openActivityModal = (activityId: string, item?: Activity) => {
+    setPreview(item);
     setSelectedActivityId(activityId);
   };
 
@@ -92,7 +94,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="app-backdrop app-frame flex h-dvh overflow-hidden">
+    <div className="shell flex h-dvh overflow-hidden">
       <Sidebar
         currentView={currentView}
         onNavigate={handleNavigate}
@@ -112,10 +114,10 @@ export default function Dashboard() {
         />
         <main
           ref={mainRef}
-          className="flex-1 overflow-y-auto overscroll-contain pb-28 lg:pb-0"
+          className={`flex-1 overflow-y-auto overscroll-contain pb-28 lg:pb-0 ${["home","atividades"].includes(currentView) ? "" : "app-backdrop dark"}`}
         >
-          <div className="mx-auto w-full max-w-[1440px] px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6">
-            <div key={currentView} className="view-enter">
+          <div className="mx-auto w-full max-w-[1440px] p-4 sm:p-8">
+            <div key={currentView} className={["home","atividades"].includes(currentView) ? "" : "view-enter"}>
               {viewMap[currentView]}
             </div>
           </div>
@@ -123,6 +125,8 @@ export default function Dashboard() {
       </div>
 
       <ActivityModal
+        key={selectedActivityId}
+        preview={preview}
         activityId={selectedActivityId}
         onClose={() => setSelectedActivityId(null)}
         openChatWithContext={openChat}

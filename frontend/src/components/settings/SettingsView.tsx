@@ -4,16 +4,10 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Glass, Switch } from "glisse";
 import {
-  Settings,
   Lock,
   Cpu,
   Bell,
-  CheckCircle2,
-  AlertCircle,
-  Shield,
-  Mail,
   Sparkles,
-  Smartphone,
   KeyRound,
   Eye,
   EyeOff,
@@ -40,8 +34,6 @@ export default function SettingsView() {
   const [showApiKey, setShowApiKey] = useState(false);
   const [savingAI, setSavingAI] = useState(false);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
-  const [pushMessage, setPushMessage] = useState<string | null>(null);
-  const [enablingPush, setEnablingPush] = useState(false);
 
   const [notifSettings, setNotifSettings] = useState({
     new_activity: true,

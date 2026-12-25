@@ -8,13 +8,7 @@ import {
   FileText,
   ChevronDown,
   Download,
-  MessageCircle,
   Sparkles,
-  CheckCircle2,
-  AlertCircle,
-  Layers,
-  ArrowRight,
-  ExternalLink,
 } from "lucide-react";
 import { coursesApi, saveDownloadedFile } from "@/lib/api";
 import { CogSpinner } from "@/components/ui/CogSpinner";
@@ -34,7 +28,7 @@ export default function CoursesView({ openChat }: CoursesViewProps) {
   const [downloadingMaterial, setDownloadingMaterial] = useState<string | null>(null);
   const [explainingMaterial, setExplainingMaterial] = useState<string | null>(null);
   const [explanations, setExplanations] = useState<Record<string, string>>({});
-  const [materialErrors, setMaterialErrors] = useState<Record<string, string>>({});
+  const [, setMaterialErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 

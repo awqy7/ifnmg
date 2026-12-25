@@ -1,22 +1,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { Glass, SegmentedControl } from "glisse";
 import {
   Layers,
   HelpCircle,
   RotateCw,
-  CheckCircle2,
-  XCircle,
   ArrowRight,
   ArrowLeft,
   Sparkles,
-  GraduationCap,
-  Lightbulb,
-  Trophy,
-  Target,
 } from "lucide-react";
 import { chatApi, coursesApi } from "@/lib/api";
 import { CogSpinner } from "@/components/ui/CogSpinner";
@@ -194,7 +187,7 @@ export default function StudyToolsView() {
               <Layers className="h-10 w-10 text-zinc-500" />
               <h3 className="font-display text-base font-semibold text-white">Pronto para criar flashcards</h3>
               <p className="max-w-xs text-xs text-zinc-400">
-                Selecione uma disciplina ou digite um assunto acima e clique em "Criar Flashcards".
+                Selecione uma disciplina ou digite um assunto acima e clique em &quot;Criar Flashcards&quot;.
               </p>
             </Glass>
           ) : (
@@ -293,14 +286,13 @@ export default function StudyToolsView() {
               <HelpCircle className="h-10 w-10 text-zinc-500" />
               <h3 className="font-display text-base font-semibold text-white">Pronto para gerar simulado</h3>
               <p className="max-w-xs text-xs text-zinc-400">
-                Selecione uma disciplina e clique em "Gerar Simulado" para testar suas habilidades.
+                Selecione uma disciplina e clique em &quot;Gerar Simulado&quot; para testar suas habilidades.
               </p>
             </Glass>
           ) : (
             <div className="space-y-4">
               {quizQuestions.map((q, idx) => {
                 const selected = selectedAnswers[idx];
-                const isCorrect = selected === q.correct;
 
                 return (
                   <Glass

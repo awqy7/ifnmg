@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Glass } from "glisse";
-import { CheckCircle2, Paperclip, Send, X, UploadCloud, ShieldCheck } from "lucide-react";
+import { Paperclip, Send, X, UploadCloud, ShieldCheck } from "lucide-react";
 import { CogSpinner } from "@/components/ui/CogSpinner";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
 import { Button } from "@/components/ui/button";
@@ -107,18 +107,18 @@ export default function SubmissionDialog({
         aria-modal="true"
         aria-labelledby="submission-title"
         tabIndex={-1}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-white/15 bg-ink-950/90 shadow-2xl backdrop-blur-2xl sm:rounded-3xl"
+        className="activity-sheet flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-white/15 bg-folha text-tinta shadow-2xl backdrop-blur-2xl sm:rounded-3xl"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-3 border-b border-linha p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/15 text-emerald-300">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/15 text-campus">
               <Send className="h-5 w-5" />
             </div>
             <div>
-              <h2 id="submission-title" className="font-display text-base font-bold text-white">
+              <h2 id="submission-title" className="font-display text-base font-bold text-tinta">
                 Enviar Atividade ao Virtual2
               </h2>
-              <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+              <p className="mt-1 line-clamp-2 text-sm text-grafite">
                 {activityTitle}
               </p>
             </div>
@@ -128,7 +128,7 @@ export default function SubmissionDialog({
             onClick={onClose}
             disabled={loading}
             aria-label="Fechar"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-grafite hover:bg-white/[0.08] hover:text-tinta disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -138,10 +138,10 @@ export default function SubmissionDialog({
           <div>
             <label
               htmlFor="submission-message"
-              className="mb-1.5 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-300"
+              className="mb-1.5 flex items-center justify-between text-sm font-bold text-grafite"
             >
               Resposta em Texto
-              <span className="font-normal text-zinc-500">
+              <span className="font-normal text-grafite">
                 (opcional se anexar arquivo)
               </span>
             </label>
@@ -153,7 +153,7 @@ export default function SubmissionDialog({
               maxLength={20_000}
               rows={4}
               placeholder="Digite sua resposta caso a tarefa exija texto online..."
-              className="w-full resize-y rounded-2xl border border-white/12 bg-white/[0.04] p-3.5 text-xs leading-relaxed text-white placeholder:text-zinc-500 focus:border-emerald-400/50 focus:outline-none"
+              className="w-full resize-y rounded-2xl border border-white/12 bg-white/[0.04] p-3.5 text-sm leading-relaxed text-tinta placeholder:text-grafite focus:border-emerald-400/50 focus:outline-none"
             />
           </div>
 
@@ -169,30 +169,30 @@ export default function SubmissionDialog({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={loading}
-              className="group flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-6 text-zinc-400 transition-all hover:border-emerald-400/40 hover:bg-emerald-500/[0.04] hover:text-emerald-300 disabled:opacity-40"
+              className="group flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-6 text-grafite transition-all hover:border-emerald-400/40 hover:bg-emerald-500/[0.04] hover:text-campus disabled:opacity-40"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] group-hover:border-emerald-400/30 group-hover:bg-emerald-500/10">
-                <UploadCloud className="h-5 w-5 text-emerald-400" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-linha bg-white/[0.05] group-hover:border-emerald-400/30 group-hover:bg-emerald-500/10">
+                <UploadCloud className="h-5 w-5 text-campus" />
               </span>
-              <span className="text-xs font-semibold text-zinc-200 group-hover:text-emerald-300">
+              <span className="text-sm font-semibold text-grafite group-hover:text-campus">
                 Clique para selecionar arquivos
               </span>
-              <span className="text-[10px] text-zinc-500">
+              <span className="text-sm text-grafite">
                 Até {MAX_FILES} arquivos · 10 MB cada · 20 MB no total
               </span>
             </button>
           </div>
 
           {files.length > 0 && (
-            <ul className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
+            <ul className="space-y-2 rounded-2xl border border-linha bg-white/[0.02] p-3">
               {files.map((file, index) => (
                 <li
                   key={`${file.name}-${file.lastModified}-${index}`}
-                  className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-xs text-zinc-200 hover:bg-white/[0.04]"
+                  className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm text-grafite hover:bg-white/[0.04]"
                 >
-                  <Paperclip className="h-4 w-4 shrink-0 text-emerald-400" />
-                  <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                  <span className="shrink-0 text-[10px] text-zinc-500">{formatFileSize(file.size)}</span>
+                  <Paperclip className="h-4 w-4 shrink-0 text-campus" />
+                  <span className="min-w-0 flex-1 break-words">{file.name}</span>
+                  <span className="shrink-0 text-sm text-grafite">{formatFileSize(file.size)}</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -201,20 +201,20 @@ export default function SubmissionDialog({
                       )
                     }
                     disabled={loading}
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-zinc-500 hover:text-rose-400 disabled:opacity-40"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-grafite hover:text-atraso disabled:opacity-40"
                     aria-label={`Remover ${file.name}`}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </li>
               ))}
-              <li className="border-t border-white/[0.06] px-2 pt-2 text-right text-[10px] text-zinc-500">
+              <li className="border-t border-white/[0.06] px-2 pt-2 text-right text-sm text-grafite">
                 Total: {formatFileSize(totalSize)} de 20 MB
               </li>
             </ul>
           )}
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-xs leading-relaxed text-amber-200">
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm leading-relaxed text-prazo">
             <input
               type="checkbox"
               checked={confirmed}
@@ -231,14 +231,14 @@ export default function SubmissionDialog({
           {error && (
             <div
               role="alert"
-              className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-300"
+              className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-sm text-atraso"
             >
               {error}
             </div>
           )}
         </div>
 
-        <div className="flex gap-3 border-t border-white/[0.08] p-5 sm:px-6">
+        <div className="flex gap-3 border-t border-linha p-5 sm:px-6">
           <Button
             type="button"
             variant="outline"
@@ -256,7 +256,7 @@ export default function SubmissionDialog({
             className="flex-1 gap-2"
           >
             {loading ? (
-              <CogSpinner size={14} className="text-ink-950" />
+              <CogSpinner size={14} className="text-sobre-campus" />
             ) : (
               <ShieldCheck className="h-4 w-4" />
             )}
