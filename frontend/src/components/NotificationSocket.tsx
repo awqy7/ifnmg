@@ -98,19 +98,19 @@ export default function NotificationSocket() {
           key={toast.id}
           role="status"
           aria-live="polite"
-          className="toast-enter flex items-start gap-3 rounded-2xl border border-white/10 bg-ink-800/95 p-3.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
+          className="journal flex items-start gap-3 rounded-2xl bg-folha border border-linha p-4"
         >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/[0.08] text-accent">
+          <div className="text-campus">
             <Bell className="w-3.5 h-3.5" />
           </div>
           <div className="min-w-0 flex-1">
-            <h4 className="truncate text-[11px] font-semibold text-white">{toast.title}</h4>
-            <p className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-zinc-500">{toast.message}</p>
+            <h4 className="text-base font-bold">{toast.title}</h4>
+            <p className="text-sm text-grafite">{toast.message}</p>
           </div>
           <button
             type="button"
             onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-            className="shrink-0 rounded-md p-1 text-zinc-600 transition-colors hover:bg-white/[0.05] hover:text-zinc-300"
+            className="grid place-items-center text-campus"
             aria-label="Fechar notificação"
           >
             <X className="w-3 h-3" />

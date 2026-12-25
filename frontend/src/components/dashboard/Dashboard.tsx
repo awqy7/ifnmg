@@ -114,10 +114,10 @@ export default function Dashboard() {
         />
         <main
           ref={mainRef}
-          className={`flex-1 overflow-y-auto overscroll-contain pb-28 lg:pb-0 ${["home","atividades"].includes(currentView) ? "" : "app-backdrop dark"}`}
+          className={`flex-1 overflow-y-auto overscroll-contain pb-28 lg:pb-0 ${currentView !== "cursos" ? "" : "app-backdrop dark"}`}
         >
-          <div className="mx-auto w-full max-w-[1440px] p-4 sm:p-8">
-            <div key={currentView} className={["home","atividades"].includes(currentView) ? "" : "view-enter"}>
+          <div className={currentView === "chat" ? "h-full" : "mx-auto w-full max-w-[1440px] p-4 sm:p-8"}>
+            <div key={currentView} className={currentView === "chat" ? "h-full" : currentView !== "cursos" ? "" : "view-enter"}>
               {viewMap[currentView]}
             </div>
           </div>

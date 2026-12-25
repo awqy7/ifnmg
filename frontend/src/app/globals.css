@@ -625,3 +625,37 @@ body {
   outline: 3px solid var(--campus);
   outline-offset: 2px;
 }
+
+.journal .primary {
+  background: var(--campus);
+  color: var(--sobre-campus);
+  border-radius: 10px;
+  padding: .625rem 1rem;
+  font-weight: 700;
+}
+.journal .primary:enabled:hover { text-decoration: underline; }
+.journal textarea {
+  display: block;
+  width: 100%;
+  background: var(--folha);
+  color: var(--tinta);
+  border: 1px solid var(--grafite);
+  border-radius: 10px;
+  padding: .625rem;
+  font-size: 1rem;
+  font-weight: 450;
+}
+.journal textarea::placeholder { color: var(--grafite); }
+.journal :is(input[type=checkbox],input[type=radio]) {
+  width: 1.25rem;
+  min-height: 1.25rem;
+  margin: 0;
+  flex: none;
+  accent-color: var(--campus);
+}
+.journal progress { accent-color: var(--campus); width: 100%; height: .625rem; }
+.journal summary { cursor:pointer; color:var(--campus); font-weight:700; padding-block:.75rem; }
+.journal.tutor { max-width: 76rem; min-height: 22rem; }
+.tutor textarea { field-sizing: content; max-height: 9rem; resize: none; }
+.tutor .reading :is(pre,table) { max-width:100%; overflow:auto; display:block; }
+.tutor .reading :is(h1,h2,h3) { font-size:1.15rem; }

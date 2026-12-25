@@ -2,20 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { Glass, Switch } from "glisse";
-import {
-  Lock,
-  Cpu,
-  Bell,
-  Sparkles,
-  KeyRound,
-  Eye,
-  EyeOff,
-  User,
-} from "lucide-react";
-import { moodleApi, chatApi, notificationsApi } from "@/lib/api";
-import { CogSpinner } from "@/components/ui/CogSpinner";
-import { Button } from "@/components/ui/button";
+import { authApi, moodleApi, chatApi, notificationsApi } from "@/lib/api";
+import { useOffline } from "@/hooks/use-offline";
+
+const reminders = {
+  new_activity:"Novas atividades", daily_briefing:"Resumo diário",
+  deadline_7d:"7 dias antes", deadline_3d:"3 dias antes",
+  deadline_1d:"1 dia antes", deadline_6h:"6 horas antes"
+};
 
 export default function SettingsView() {
   const { user, refreshUser } = useAuth();
@@ -35,26 +29,54 @@ export default function SettingsView() {
   const [savingAI, setSavingAI] = useState(false);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
 
-  const [notifSettings, setNotifSettings] = useState({
-    new_activity: true,
-    deadline_7d: true,
-    deadline_3d: true,
-    deadline_1d: true,
-    deadline_6h: true,
-    daily_briefing: true,
-    quiet_start: "22:00",
-    quiet_end: "07:00",
-  });
 
-  useEffect(() => {
-    if (user?.ai_provider) setSelectedProvider(user.ai_provider);
-    notificationsApi
-      .getSettings()
-      .then((saved) => {
-        setNotifSettings((current) => ({ ...current, ...saved } as typeof current));
-      })
-      .catch(() => {});
-  }, [user?.ai_provider]);
+  const offline = useOffline();
+  const [theme,setTheme] = useState("system");
+  const [sync,setSync] = useState("");
+  const [permission,setPermission] = useState("");
+  const [origin,setOrigin] = useState("");
+  const [prefs,setPrefs] = useState<Record<string,boolean|string>>();
+  const [state,setState] = useState("");
+  const [reload,setReload] = useState(0);
+
+  useEffect(()=>{
+    setOrigin(location.origin);
+    setPermission("Notification" in window ? Notification.permission : "unsupported");
+    setTheme(document.documentElement.dataset.theme || user?.theme || "system");
+    if(user?.ai_provider) setSelectedProvider(user.ai_provider);
+  },[user?.theme,user?.ai_provider]);
+
+  useEffect(()=>{
+    let live=true;
+    setState("Carregando preferências…");
+    notificationsApi.getSettings().then(data=>{
+      if(!live) return;
+      if(!data || !Object.keys(data).length) {setState("Nenhuma preferência recebida.");return;}
+      setPrefs(data);
+      setState("");
+    }).catch(()=>{if(live) setState("Falha ao carregar preferências.");});
+    return ()=>{live=false;};
+  },[reload]);
+
+  async function changeTheme(value:string) {
+    setTheme(value);
+    document.documentElement.dataset.theme=value;
+    setSync("Sincronizando…");
+    try {
+      await authApi.updateMe({theme:value});
+      setSync("Tema sincronizado.");
+    } catch {setSync("Tema aplicado neste aparelho até recarregar. Falha ao sincronizar.");}
+  }
+
+  async function savePreferences() {
+    if(!prefs) return;
+    setState("Salvando…");
+    try {
+      const fields = Object.entries(prefs).filter(([key])=>key in reminders || ["quiet_start","quiet_end"].includes(key));
+      await notificationsApi.updateSettings(Object.fromEntries(fields));
+      setState("Preferências salvas.");
+    } catch {setState("Falha ao salvar. Revise as opções e tente novamente.");}
+  }
 
   const handleSaveMoodle = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,244 +108,93 @@ export default function SettingsView() {
     setSavingAI(false);
   };
 
-  const handleToggleNotif = async (key: string, checked: boolean) => {
-    const next = {
-      ...notifSettings,
-      [key]: checked,
-    };
-    setNotifSettings(next);
-    try {
-      await notificationsApi.updateSettings({ [key]: checked });
-    } catch {}
-  };
-
-  return (
-    <div className="view-page view-settings space-y-6">
-      <div className="view-heading">
-        <p className="view-kicker">Seu espaço, suas regras</p>
-        <h1 className="font-display text-3xl font-extrabold tracking-tight text-white">
-          Configurações & Conexões
-        </h1>
-        <p className="mt-1 text-sm text-zinc-300">
-          Gerencie integrações com o Virtual2 Moodle, chaves de IA e preferências de alertas.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Seção 1: Credenciais do Virtual2 (Moodle) */}
-        <Glass className="settings-panel p-6 rounded-2xl border border-white/12 bg-white/[0.04] backdrop-blur-2xl shadow-xl space-y-5">
-          <div className="flex items-center gap-3 border-b border-white/[0.08] pb-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-400/30">
-              <Lock className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-display text-base font-bold text-white">Conexão Virtual2 (Moodle)</h2>
-              <p className="text-xs text-zinc-400">Usado para sincronizar disciplinas, prazos e notas</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSaveMoodle} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
-                Usuário / CPF / Matrícula
-              </label>
-              <div className="relative">
-                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type="text"
-                  value={moodleUser}
-                  onChange={(e) => setMoodleUser(e.target.value)}
-                  placeholder="Seu usuário no Virtual2"
-                  required
-                  className="h-11 w-full rounded-xl border border-white/12 bg-white/[0.04] pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-400/50 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
-                Senha do Virtual2
-              </label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type={showMoodlePass ? "text" : "password"}
-                  value={moodlePass}
-                  onChange={(e) => setMoodlePass(e.target.value)}
-                  placeholder="Atualizar senha"
-                  required
-                  className="h-11 w-full rounded-xl border border-white/12 bg-white/[0.04] pl-10 pr-10 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-400/50 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowMoodlePass(!showMoodlePass)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
-                >
-                  {showMoodlePass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
-            {moodleMessage && (
-              <div
-                className={`rounded-xl border p-3 text-xs leading-relaxed ${
-                  moodleMessage.type === "success"
-                    ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
-                    : "border-rose-500/30 bg-rose-500/10 text-rose-300"
-                }`}
-              >
-                {moodleMessage.text}
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              disabled={savingMoodle}
-              variant="default"
-              className="w-full gap-2"
-            >
-              {savingMoodle ? <CogSpinner size={16} className="text-ink-950" /> : <KeyRound className="h-4 w-4" />}
-              <span>Salvar Credenciais</span>
-            </Button>
-          </form>
-        </Glass>
-
-        {/* Seção 2: Provedor de Inteligência Artificial */}
-        <Glass className="settings-panel p-6 rounded-2xl border border-white/12 bg-white/[0.04] backdrop-blur-2xl shadow-xl space-y-5">
-          <div className="flex items-center gap-3 border-b border-white/[0.08] pb-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-400/30">
-              <Cpu className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-display text-base font-bold text-white">Inteligência Artificial (LLM)</h2>
-              <p className="text-xs text-zinc-400">Configure o cérebro que comanda o Tutor e o Briefing</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSaveAI} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
-                Provedor de Modelo
-              </label>
-              <select
-                value={selectedProvider}
-                onChange={(e) => setSelectedProvider(e.target.value)}
-                className="h-11 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3.5 text-sm text-white focus:border-emerald-400/50 focus:outline-none"
-              >
-                <option value="groq" className="bg-ink-950 text-white">Groq (Llama 3 70B - Ultra Rápido)</option>
-                <option value="openai" className="bg-ink-950 text-white">OpenAI (GPT-4o / GPT-4o-mini)</option>
-                <option value="gemini" className="bg-ink-950 text-white">Google Gemini (Gemini 1.5 Pro / Flash)</option>
-                <option value="anthropic" className="bg-ink-950 text-white">Anthropic (Claude 3.5 Sonnet)</option>
-                <option value="ollama" className="bg-ink-950 text-white">Ollama Local (Servidor Próprio)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">
-                Chave de API (API Key)
-              </label>
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type={showApiKey ? "text" : "password"}
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="gsk_... / sk-... / AIzaSy..."
-                  required
-                  className="h-11 w-full rounded-xl border border-white/12 bg-white/[0.04] pl-10 pr-10 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-400/50 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowApiKey(!showApiKey)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
-                >
-                  {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-
-            {aiMessage && (
-              <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
-                {aiMessage}
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              disabled={savingAI}
-              variant="default"
-              className="w-full gap-2"
-            >
-              {savingAI ? <CogSpinner size={16} className="text-ink-950" /> : <Sparkles className="h-4 w-4" />}
-              <span>Configurar IA</span>
-            </Button>
-          </form>
-        </Glass>
-      </div>
-
-      {/* Seção 3: Preferências de Notificações com Glisse Switch */}
-      <Glass className="settings-panel p-6 rounded-2xl border border-white/12 bg-white/[0.04] backdrop-blur-2xl shadow-xl space-y-5">
-        <div className="flex items-center gap-3 border-b border-white/[0.08] pb-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-400/30">
-            <Bell className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="font-display text-base font-bold text-white">Alertas & Notificações Acadêmicas</h2>
-            <p className="text-xs text-zinc-400">Escolha quais avisos deseja receber em tempo real</p>
-          </div>
+  return <div className="journal">
+    <h1>Ajustes</h1>
+    {offline && <p role="status">Sem conexão. Reconecte para salvar as preferências na conta.</p>}
+    <section>
+      <h2>Aparência</h2>
+      <p className="mb-3 text-grafite">O tema é sincronizado com sua conta. A opção Sistema acompanha a aparência de cada aparelho.</p>
+      <label>Tema
+        <select value={theme} disabled={sync==="Sincronizando…"} onChange={e=>changeTheme(e.target.value)}>
+          <option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Escuro</option>
+        </select>
+      </label>
+      <p role="status">{sync}</p>
+      {sync.includes("Falha") && <button className="action" disabled={offline} onClick={()=>changeTheme(theme)}>Tentar sincronizar</button>}
+    </section>
+    <section>
+      <h2>Lembretes neste navegador</h2>
+      <p>Os lembretes avisam quando uma entrega se aproxima. Você pode continuar consultando Avisos sem dar permissão ao navegador.</p>
+      {permission==="granted" ? <p role="status">Permissão concedida neste navegador.</p>
+        : permission==="unsupported" ? <p>Este navegador não oferece notificações.</p>
+        : permission==="denied" ? <p role="status">Permissão bloqueada. Para retomar, permita notificações nas configurações do site e recarregue a página.</p>
+        : permission && <div className="mt-3 flex flex-wrap gap-4">
+          <button className={permission==="later"?"action":"primary"} onClick={async()=>{
+            try {setPermission(await Notification.requestPermission());}
+            catch {setPermission("failed");}
+          }}>{permission==="later"?"Retomar pedido de permissão":"Permitir notificações"}</button>
+          {permission!=="later" && <button className="action" onClick={()=>setPermission("later")}>Agora não</button>}
+          {permission==="failed" && <p role="alert">Falha ao solicitar permissão. Tente novamente.</p>}
+        </div>}
+    </section>
+    <section>
+      <h2>Avisos da conta</h2>
+      {prefs ? <fieldset disabled={state==="Salvando…"} className="min-w-0 space-y-3">
+        {Object.entries(reminders).map(([key,label])=>
+          <label key={key} className="flex min-h-11 items-center justify-between gap-3 border-b border-linha">
+            {label}
+            {typeof prefs[key]==="boolean" ? <input type="checkbox" checked={!!prefs[key]} onChange={e=>{
+              setPrefs({...prefs,[key]:e.target.checked}); setState("Alterações por salvar.");
+            }}/> : <span>Indisponível</span>}
+          </label>)}
+        <p>Silenciar avisos no horário do servidor</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {["quiet_start","quiet_end"].map((key,i)=><div key={key}>
+            <label>{i?"Fim":"Início"}
+              <input type="time" value={String(prefs[key] || "")} onChange={e=>{
+                setPrefs({...prefs,[key]:e.target.value});setState("Alterações por salvar.");
+              }}/>
+            </label>
+            <button className="action" onClick={()=>{setPrefs({...prefs,[key]:""});setState("Alterações por salvar.");}}>Limpar {i?"fim":"início"}</button>
+          </div>)}
         </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {[
-            {
-              key: "new_activity",
-              title: "Novas Atividades Postadas",
-              desc: "Avisar imediatamente quando um professor publicar tarefa no Virtual2.",
-            },
-            {
-              key: "daily_briefing",
-              title: "Briefing Matinal com IA",
-              desc: "Receber o resumo diário de estudos às 07:00 da manhã.",
-            },
-            {
-              key: "deadline_7d",
-              title: "Aviso de 7 Dias",
-              desc: "Lembrete prévio para atividades com prazo na semana seguinte.",
-            },
-            {
-              key: "deadline_3d",
-              title: "Aviso de 3 Dias",
-              desc: "Alerta moderado de aproximação de entrega.",
-            },
-            {
-              key: "deadline_1d",
-              title: "Aviso de 24 Horas",
-              desc: "Alerta crítico para entregas de amanhã.",
-            },
-            {
-              key: "deadline_6h",
-              title: "Aviso de 6 Horas",
-              desc: "Contagem regressiva urgente para entrega de hoje.",
-            },
-          ].map((item) => (
-            <Glass
-              key={item.key}
-              className="notification-pref flex items-center justify-between gap-4 p-4 rounded-xl border border-white/10 bg-white/[0.02]"
-            >
-              <div>
-                <p className="text-sm font-semibold text-white">{item.title}</p>
-                <p className="text-xs text-zinc-400 mt-0.5">{item.desc}</p>
-              </div>
-
-              <Switch
-                checked={notifSettings[item.key as keyof typeof notifSettings] as boolean}
-                onCheckedChange={(checked) => handleToggleNotif(item.key, checked)}
-                aria-label={item.title}
-              />
-            </Glass>
-          ))}
-        </div>
-      </Glass>
-    </div>
-  );
+        <button className="primary" disabled={offline} onClick={savePreferences}>Salvar preferências</button>
+      </fieldset> : state!=="Carregando preferências…" && <button disabled={offline} className="action" onClick={()=>setReload(reload+1)}>Tentar novamente</button>}
+      <p role={state.startsWith("Falha")?"alert":"status"}>{state}</p>
+    </section>
+    <section>
+      <details className="space-y-4">
+        <summary>Avançado</summary>
+        <h2>Servidor</h2>
+        <p>O site usa o próprio endereço para acessar a API. A implantação define a URL do servidor.</p>
+        <output className="block">{origin}</output>
+        <form onSubmit={handleSaveMoodle} className="space-y-3 border-t border-linha pt-4">
+          <h2>Conexão com o Virtual2</h2>
+          <label className="block">Usuário, CPF ou matrícula
+            <input required value={moodleUser} autoComplete="username" onChange={e=>setMoodleUser(e.target.value)}/>
+          </label>
+          <label className="block">Senha do Virtual2
+            <input required type={showMoodlePass?"text":"password"} autoComplete="current-password" value={moodlePass} onChange={e=>setMoodlePass(e.target.value)}/>
+          </label>
+          <button className="action mr-4" type="button" onClick={()=>setShowMoodlePass(!showMoodlePass)}>{showMoodlePass?"Ocultar":"Mostrar"} senha</button>
+          <button type="submit" className="primary" disabled={offline || savingMoodle}>{savingMoodle?"Salvando…":"Salvar credenciais"}</button>
+          {moodleMessage && <p role={moodleMessage.type==="error"?"alert":"status"}>{moodleMessage.text}</p>}
+        </form>
+        <form onSubmit={handleSaveAI} className="space-y-3 border-t border-linha pt-4">
+          <h2>Inteligência artificial</h2>
+          <label className="block">Provedor do tutor e do resumo
+            <select value={selectedProvider} onChange={e=>setSelectedProvider(e.target.value)}>
+              {["groq","openai","gemini","anthropic","ollama"].map(p=><option key={p} value={p}>{p}</option>)}
+            </select>
+          </label>
+          <label className="block">Chave de API
+            <input required type={showApiKey?"text":"password"} autoComplete="off" value={apiKey} onChange={e=>setApiKey(e.target.value)}/>
+          </label>
+          <button className="action mr-4" type="button" onClick={()=>setShowApiKey(!showApiKey)}>{showApiKey?"Ocultar":"Mostrar"} chave</button>
+          <button className="primary" type="submit" disabled={offline || savingAI}>{savingAI?"Configurando…":"Configurar IA"}</button>
+          {aiMessage && <p role={aiMessage.startsWith("Erro")?"alert":"status"}>{aiMessage}</p>}
+        </form>
+      </details>
+    </section>
+  </div>;
 }

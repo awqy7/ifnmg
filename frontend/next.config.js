@@ -5,6 +5,7 @@ const apiOrigin = new URL(apiUrl).origin;
 const websocketOrigin = apiOrigin.replace(/^http/, "ws");
 
 const nextConfig = {
+  experimental: { useTypeScriptCli: false },
   reactStrictMode: true,
   poweredByHeader: false,
 
