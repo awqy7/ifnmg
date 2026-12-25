@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { api } from "@/lib/api";
+import { api, sessionFetch } from "@/lib/api";
 
 interface User {
   id: string;
@@ -30,7 +30,7 @@ const API_BASE = "";
  * Usa o cookie httpOnly pela mesma origem.
  */
 async function apiFetch(path: string, options: RequestInit = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await sessionFetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -96,15 +96,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     try {
-      await apiFetch("/api/auth/logout", { method: "POST" });
-    } catch {}
+      const res = await apiFetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) throw new Error();
+    } catch {
+      window.alert("Não foi possível confirmar a saída. Sua sessão pode continuar válida no servidor. Tente novamente.");
+      return;
+    }
     api.clearCache();
     setUser(null);
   };
 
   const refreshUser = async () => {
     const me = await fetchMe();
-    setUser(me);
+    if (me) setUser(me);
   };
 
   return (

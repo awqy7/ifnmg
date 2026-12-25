@@ -14,6 +14,7 @@ export type ManualCompletionReason =
 
 interface ManualCompletionDialogProps {
   open: boolean;
+  actionError?: string | null;
   activityTitle: string;
   alreadyCompleted?: boolean;
   loading?: boolean;
@@ -41,6 +42,7 @@ const reasons: Array<{ value: ManualCompletionReason; label: string; description
 
 export default function ManualCompletionDialog({
   open,
+  actionError,
   activityTitle,
   alreadyCompleted = false,
   loading = false,
@@ -197,6 +199,7 @@ export default function ManualCompletionDialog({
           </div>
         )}
 
+        {actionError && <p role="alert" className="text-atraso">{actionError}</p>}
         <div className="mt-6 flex gap-3">
           <Button
             type="button"

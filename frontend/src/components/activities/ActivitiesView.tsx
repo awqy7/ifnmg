@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { CheckCircle2, RotateCcw } from "lucide-react";
 import { Activity as ActivityItem, statuses, sortActivities } from "@/lib/activity-order";
 import { ActivityRow, statusLabel } from "./ActivityRow";
@@ -24,14 +24,20 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
   const [course, setCourse] = useState("");
   const [query, setQuery] = useState("");
 
+  const request = useRef(0);
+  const [confirmationError, setConfirmationError] = useState("");
+
   const loadActivities = async () => {
+    const token = ++request.current;
     setLoading(true);
     setError(null);
     try {
       const acts = await activitiesApi.list();
+      if (token !== request.current) return;
       setActivities(sortActivities<ActivityItem>(acts));
       setReceived(new Date().toLocaleString("pt-BR"));
     } catch (err) {
+      if (token !== request.current) return;
       setError(err instanceof Error ? err.message : "Não foi possível carregar as atividades.");
     }
     setLoading(false);
@@ -39,10 +45,12 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
 
   useEffect(() => {
     loadActivities();
+    const invalidate = () => { request.current++; };
     const refresh = () => loadActivities();
     window.addEventListener("activity-status-changed", refresh);
     window.addEventListener("data-refresh", refresh);
     return () => {
+      invalidate();
       window.removeEventListener("activity-status-changed", refresh);
       window.removeEventListener("data-refresh", refresh);
     };
@@ -51,6 +59,7 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
   const handleToggleStatus = (e: React.MouseEvent, activity: ActivityItem) => {
     e.stopPropagation();
     if (activity.status === "submitted") return;
+    setConfirmationError("");
     setSelectedForCompletion(activity);
   };
 
@@ -60,6 +69,7 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
     note?: string
   ) => {
     if (!selectedForCompletion) return;
+    setConfirmationError("");
     setUpdating(true);
     try {
       const result = await activitiesApi.updateManualCompletion(
@@ -68,6 +78,8 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
         reason,
         note
       );
+      request.current++;
+      setLoading(false);
       setActivities((prev) =>
         sortActivities(prev.map((activity) =>
           activity.id === selectedForCompletion.id ? { ...activity, ...result } : activity
@@ -75,7 +87,7 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
       );
       setSelectedForCompletion(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível atualizar a atividade.");
+      setConfirmationError(err instanceof Error ? err.message : "Não foi possível atualizar a atividade.");
     } finally {
       setUpdating(false);
     }
@@ -144,6 +156,7 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
           activityTitle={selectedForCompletion.title}
           alreadyCompleted={selectedForCompletion.status === "manual_completed"}
           loading={updating}
+          actionError={confirmationError}
           onClose={() => setSelectedForCompletion(null)}
           onConfirm={handleManualCompletion}
         />

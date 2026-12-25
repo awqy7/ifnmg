@@ -24,6 +24,7 @@ export default function ChatView({initialPrompt, initialCourseId}: {
   const [history, setHistory] = useState(false);
   const [away, setAway] = useState(false);
   const pane = useRef<HTMLDivElement>(null);
+  const stream = useRef<AbortController | null>(null);
   const run = useRef(0);
   const streaming = busy === "Tutor respondendo…";
   const blocked = !!busy || offline || retry === "check";
@@ -61,7 +62,7 @@ export default function ChatView({initialPrompt, initialCourseId}: {
     setRetry(null);
     setError("");
     let live = true;
-    const invalidate = () => { run.current++; };
+    const invalidate = () => { run.current++; stream.current?.abort(); };
     chatApi.getSessions(initialCourseId).then(list => {
       if (!live) return;
       setSessions(list);
@@ -94,6 +95,7 @@ export default function ChatView({initialPrompt, initialCourseId}: {
   }
 
   function interrupt() {
+    stream.current?.abort();
     run.current++;
     setMessages(prev => prev.map((m,i) => i === prev.length-1 ? {...m, interrupted:true} : m));
     setBusy("");
@@ -102,8 +104,11 @@ export default function ChatView({initialPrompt, initialCourseId}: {
   async function send() {
     const question = input.trim();
     if (!question || blocked || retry) return;
+    const beforeCreate = run.current;
     const session = id || await create(question.slice(0, 30));
-    if (!session) return;
+    if (!session || beforeCreate !== run.current) return;
+    const controller = new AbortController();
+    stream.current = controller;
     const token = ++run.current;
     const base = [...messages, {role:"user", content:question}];
     let answer = "";
@@ -114,7 +119,7 @@ export default function ChatView({initialPrompt, initialCourseId}: {
     setNotice("");
     setBusy("Tutor respondendo…");
     try {
-      for await (const part of chatApi.streamMessage(question, session, initialCourseId)) {
+      for await (const part of chatApi.streamMessage(question, session, initialCourseId, controller.signal)) {
         if (token !== run.current) return;
         answer += part;
         display();

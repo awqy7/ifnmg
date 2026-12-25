@@ -22,6 +22,7 @@ export default function NotificationSocket() {
     if (loading || !user) return;
 
     let closed = false;
+    const timers = new Set<number>();
 
     const scheduleReconnect = () => {
       if (closed || reconnectTimer.current) return;
@@ -49,6 +50,7 @@ export default function NotificationSocket() {
         };
 
         ws.onmessage = (event) => {
+          if (closed) return;
           try {
             const data = JSON.parse(event.data);
             if (data.type === "notification" && data.data) {
@@ -62,9 +64,11 @@ export default function NotificationSocket() {
                   message: notif.message || "",
                 },
               ]);
-              setTimeout(() => {
+              const timer = window.setTimeout(() => {
+                timers.delete(timer);
                 setToasts((prev) => prev.filter((t) => t.id !== id));
               }, 6000);
+              timers.add(timer);
               window.dispatchEvent(new CustomEvent("notif-refresh"));
             }
           } catch {}
@@ -82,6 +86,7 @@ export default function NotificationSocket() {
 
     return () => {
       closed = true;
+      timers.forEach(timer => window.clearTimeout(timer));
       if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
       reconnectTimer.current = null;
       reconnectAttempts.current = 0;

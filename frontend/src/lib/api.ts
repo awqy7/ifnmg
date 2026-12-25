@@ -12,6 +12,33 @@ function notifyUnauthorized() {
   }
 }
 
+let renewal: Promise<void> | undefined;
+let generation = 0;
+
+async function renewSession() {
+  const res = await fetch("/api/auth/refresh", { method: "POST", credentials: "include" });
+  if (res.status === 401) {
+    api.clearCache();
+    notifyUnauthorized();
+  }
+  if (!res.ok) throw new Error("Não foi possível renovar a sessão.");
+  generation++;
+}
+
+export async function sessionFetch(path: string, options: RequestInit) {
+  const started = generation;
+  const res = await fetch(path, options);
+  if (res.status !== 401 || path === "/api/auth/moodle-login" || path === "/api/auth/refresh") return res;
+  options.signal?.throwIfAborted();
+  // Um 401 atrasado pode chegar depois da renovação compartilhada.
+  if (started === generation) {
+    renewal ??= renewSession().finally(() => { renewal = undefined; });
+    await renewal;
+  }
+  options.signal?.throwIfAborted();
+  return fetch(path, options);
+}
+
 class ApiClient {
   private responseCache = new Map<string, { expiresAt: number; value: Promise<unknown> }>();
 
@@ -32,7 +59,7 @@ class ApiClient {
     path: string,
     options: RequestInit = {}
   ): Promise<T> {
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await sessionFetch(`${API_BASE}${path}`, {
       ...options,
       headers: {
         ...this.getAuthHeaders(),
@@ -40,11 +67,6 @@ class ApiClient {
       },
       credentials: "include", // Envia cookies httpOnly (desktop)
     });
-
-    if (res.status === 401) {
-      // Sessão inválida ou expirada: atualiza a interface de autenticação.
-      notifyUnauthorized();
-    }
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
@@ -69,7 +91,7 @@ class ApiClient {
     const cached = this.responseCache.get(path);
     if (cached && cached.expiresAt > Date.now()) return cached.value as Promise<T>;
     const value = this.get<T>(path).catch((error) => {
-      this.responseCache.delete(path);
+      if (this.responseCache.get(path)?.value === value) this.responseCache.delete(path);
       throw error;
     });
     this.responseCache.set(path, { expiresAt: Date.now() + ttlMs, value });
@@ -84,7 +106,7 @@ class ApiClient {
   }
 
   async postForm<T>(path: string, body: URLSearchParams): Promise<T> {
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await sessionFetch(`${API_BASE}${path}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -93,7 +115,6 @@ class ApiClient {
       credentials: "include",
     });
 
-    if (res.status === 401) notifyUnauthorized();
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(err.detail || "Erro na requisição");
@@ -120,12 +141,11 @@ class ApiClient {
   }
 
   async download(path: string): Promise<{ blob: Blob; filename: string }> {
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await sessionFetch(`${API_BASE}${path}`, {
       method: "GET",
       headers: this.getAuthHeaders(),
       credentials: "include",
     });
-    if (res.status === 401) notifyUnauthorized();
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(err.detail || "Não foi possível baixar o arquivo");
@@ -144,17 +164,17 @@ class ApiClient {
   }
 
   // Streaming para chat (com buffer para chunks cortados no meio da linha)
-  async *streamPost(path: string, body: unknown): AsyncGenerator<string> {
-    const res = await fetch(`${API_BASE}${path}`, {
+  async *streamPost(path: string, body: unknown, signal?: AbortSignal): AsyncGenerator<string> {
+    const res = await sessionFetch(`${API_BASE}${path}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),
+      signal,
       credentials: "include",
     });
 
-    if (res.status === 401) notifyUnauthorized();
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(err.detail || "Erro na requisição de streaming");
@@ -162,7 +182,7 @@ class ApiClient {
 
     const reader = res.body?.getReader();
     const decoder = new TextDecoder();
-    if (!reader) return;
+    if (!reader) throw new Error("Resposta interrompida.");
 
     const parseLine = (line: string): { content?: string; done?: boolean } | null => {
       const trimmed = line.trim();
@@ -184,12 +204,13 @@ class ApiClient {
       for (const line of lines) {
         const data = parseLine(line);
         if (data?.content) yield data.content;
-        if (data?.done) return;
+        if (data?.done === true) return;
       }
     }
     buffer += decoder.decode();
     const finalData = parseLine(buffer);
     if (finalData?.content) yield finalData.content;
+    if (finalData?.done !== true) throw new Error("Resposta interrompida.");
   }
 }
 
@@ -216,10 +237,25 @@ export const moodleApi = {
 };
 
 export const activitiesApi = {
-  list: (params?: { status?: string; course_id?: string }) => {
-    const q = new URLSearchParams(params as any).toString();
-    const path = `/api/activities${q ? `?${q}` : ""}`;
-    return api.getCached<any[]>(path, 20_000);
+  list: async (params?: { status?: string; course_id?: string }) => {
+    const limit = 200;
+    const load = (filters: Record<string, string>) => {
+      const q = new URLSearchParams({ limit: String(limit), ...filters });
+      return api.getCached<any[]>(`/api/activities?${q}`, 20_000);
+    };
+    const rows = await load(params ?? {});
+    if (rows.length < limit || (params?.status && params.status !== "pending")) return rows;
+    const pending = params?.status ? rows : await load({ ...params, status: "pending" });
+    const merged = new Map(rows.map(row => [row.id, row]));
+    for (const row of pending) merged.set(row.id, row);
+    if (pending.length === limit && !params?.course_id) {
+      const courses = await coursesApi.list();
+      const groups = await Promise.all(courses.map(course =>
+        load({ status: "pending", course_id: course.id })
+      ));
+      for (const row of groups.flat()) merged.set(row.id, row);
+    }
+    return Array.from(merged.values());
   },
   summary: () => api.getCached<any>("/api/activities/summary", 20_000),
   getDetails: (id: string) =>
@@ -237,28 +273,28 @@ export const activitiesApi = {
     note,
   }),
   submitToMoodle: async (id: string, submission: FormData) => {
-    const res = await fetch(`${API_BASE}/api/activities/${id}/submit`, {
+    const res = await sessionFetch(`${API_BASE}/api/activities/${id}/submit`, {
       method: "POST",
       body: submission,
       credentials: "include",
     });
-    if (res.status === 401) notifyUnauthorized();
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(err.detail || "Não foi possível enviar a atividade ao Virtual2.");
     }
-    return res.json();
+    const result = await res.json();
+    api.clearCache();
+    return result;
   },
   explainWithAI: (id: string) =>
     api.post<any>(`/api/activities/${id}/explain-ai`),
   downloadAttachment: (id: string, fileIndex: number) =>
     api.download(`/api/activities/${id}/files/${fileIndex}/download`),
   generateResponsePDF: async (id: string): Promise<Blob> => {
-    const res = await fetch(`${API_BASE}/api/activities/${id}/generate-response-pdf`, {
+    const res = await sessionFetch(`${API_BASE}/api/activities/${id}/generate-response-pdf`, {
       method: "POST",
       credentials: "include",
     });
-    if (res.status === 401) notifyUnauthorized();
     if (!res.ok) {
       const err = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(err.detail || "Erro ao gerar PDF");
@@ -305,13 +341,13 @@ export const chatApi = {
     api.get<any[]>(`/api/chat/sessions/${sessionId}/messages`),
   sendMessage: (content: string, sessionId?: string, courseId?: string, stream = false) =>
     api.post<any>("/api/chat/message", { content, session_id: sessionId, course_id: courseId, stream }),
-  streamMessage: (content: string, sessionId: string, courseId?: string) =>
+  streamMessage: (content: string, sessionId: string, courseId?: string, signal?: AbortSignal) =>
     api.streamPost("/api/chat/message", {
       content,
       session_id: sessionId,
       course_id: courseId,
       stream: true,
-    }),
+    }, signal),
   generateFlashcards: (courseId?: string, content?: string, quantity = 10) =>
     api.post<any>("/api/chat/flashcards/generate", { course_id: courseId, content, quantity }),
   generateQuiz: (courseId?: string, content?: string, quantity = 5) =>

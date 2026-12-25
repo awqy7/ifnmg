@@ -29,29 +29,33 @@ export default function DashboardHome({ onNavigate, openChat, openActivity }: Da
   const offline = useOffline();
   const [received, setReceived] = useState("");
   const [generationError, setGenerationError] = useState("");
-  const initialSyncDone = useRef(false);
+  const briefingId = useRef(0);
 
   const loadData = useCallback(async () => {
+    const version = ++briefingId.current;
+    setGeneratingBriefing(false);
+    setGenerationError("");
     setLoadingBriefing(true);
     setDataError(null);
     try {
       const snapshot = await dashboardApi.getSnapshot();
+      if (version !== briefingId.current) return;
       setBriefing(snapshot.briefing);
       setPendingActivities(sortActivities<Activity>(snapshot.pending_activities || []));
       setReceived(new Date().toLocaleString("pt-BR"));
       setCourses(snapshot.courses || []);
     } catch (error) {
+      if (version !== briefingId.current) return;
       setDataError(error instanceof Error ? error.message : "Não foi possível carregar o painel.");
     } finally {
-      setLoadingBriefing(false);
+      if (version === briefingId.current) setLoadingBriefing(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!initialSyncDone.current) {
-      initialSyncDone.current = true;
-      loadData();
-    }
+    loadData();
+    const invalidate = () => { briefingId.current++; };
+    return invalidate;
   }, [loadData]);
 
   useEffect(() => {
@@ -63,19 +67,23 @@ export default function DashboardHome({ onNavigate, openChat, openActivity }: Da
   const handleGenerateBriefing = async () => {
     if (syncing || generatingBriefing) return;
     setGenerationError("");
+    const version = ++briefingId.current;
+    setLoadingBriefing(false);
     setGeneratingBriefing(true);
     try {
       const res: any = await briefingApi.generate();
+      if (version !== briefingId.current) return;
       if (res && res.content) {
         setBriefing(res);
       } else {
         const today = await briefingApi.getToday();
-        setBriefing(today);
+        if (version === briefingId.current) setBriefing(today);
       }
     } catch (error) {
+      if (version !== briefingId.current) return;
       setGenerationError(error instanceof Error ? error.message : "Não foi possível gerar o briefing.");
     } finally {
-      setGeneratingBriefing(false);
+      if (version === briefingId.current) setGeneratingBriefing(false);
     }
   };
 

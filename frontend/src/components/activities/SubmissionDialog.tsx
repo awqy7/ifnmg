@@ -13,6 +13,7 @@ const MAX_FILES = 5;
 
 interface SubmissionDialogProps {
   open: boolean;
+  actionError?: string | null;
   activityTitle: string;
   loading?: boolean;
   onClose: () => void;
@@ -27,6 +28,7 @@ function formatFileSize(size: number) {
 
 export default function SubmissionDialog({
   open,
+  actionError,
   activityTitle,
   loading = false,
   onClose,
@@ -228,6 +230,7 @@ export default function SubmissionDialog({
             </span>
           </label>
 
+          {actionError && <p role="alert" className="text-atraso">{actionError}</p>}
           {error && (
             <div
               role="alert"

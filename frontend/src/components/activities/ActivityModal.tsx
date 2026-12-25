@@ -240,7 +240,6 @@ export default function ActivityModal({
             </div>
           ) : (
             <>
-              {statusError && <p role="alert" className="text-atraso">{statusError}</p>}
               {aiError && <p role="alert" className="text-atraso">{aiError}</p>}
               {isManualCompleted && (
                 <div className="flex items-start gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4">
@@ -322,7 +321,7 @@ export default function ActivityModal({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setShowCompletionDialog(true)}
+                  onClick={() => { setStatusError(null); setShowCompletionDialog(true); }}
                   className="text-base gap-1.5"
                 >
                   <Users className="h-3.5 w-3.5 text-grafite" />
@@ -335,7 +334,7 @@ export default function ActivityModal({
                   type="button"
                   variant="glass"
                   size="sm"
-                  onClick={() => setShowSubmissionDialog(true)}
+                  onClick={() => { setStatusError(null); setShowSubmissionDialog(true); }}
                   className="text-base gap-1.5 border-emerald-400/30 text-campus"
                 >
                   <Send className="h-3.5 w-3.5" />
@@ -390,6 +389,7 @@ export default function ActivityModal({
 
       <ManualCompletionDialog
         open={showCompletionDialog}
+        actionError={statusError}
         activityTitle={details?.title || "Atividade"}
         alreadyCompleted={isManualCompleted}
         loading={updatingStatus}
@@ -398,6 +398,7 @@ export default function ActivityModal({
       />
       <SubmissionDialog
         open={showSubmissionDialog}
+        actionError={statusError}
         activityTitle={details?.title || "Atividade"}
         loading={submittingActivity}
         onClose={() => !submittingActivity && setShowSubmissionDialog(false)}
