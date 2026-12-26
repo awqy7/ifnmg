@@ -10,8 +10,12 @@ export default function Home() {
   const { user, loading } = useAuth();
 
   useEffect(() => {
-    document.documentElement.dataset.theme = user?.theme || "system";
-  }, [user?.theme]);
+    let theme = user?.theme || "system";
+    try {
+      if (user?.id && localStorage.getItem(`system-theme:${user?.id}`)) theme = "system";
+    } catch { /* Armazenamento local indisponível. */ }
+    document.documentElement.dataset.theme = theme;
+  }, [user?.id, user?.theme]);
 
   if (loading) return <p role="status" className="grid min-h-dvh place-items-center">Verificando sessão…</p>;
   if (!user) return <LoginPage />;

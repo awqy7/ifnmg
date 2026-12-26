@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { api, sessionFetch } from "@/lib/api";
+import { invalidateSession, sessionGeneration, sessionFetch } from "@/lib/api";
 
 interface User {
   id: string;
@@ -63,8 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+    const current = sessionGeneration();
     fetchMe()
-      .then((me) => setUser(me))
+      .then((me) => { if (current === sessionGeneration()) setUser(me); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -87,28 +88,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
     }
 
-    api.clearCache();
-
+    const current = invalidateSession();
     const me = await fetchMe();
+    if (current !== sessionGeneration()) return;
     if (!me) throw new Error("Não foi possível obter dados do usuário após login.");
     setUser(me);
   };
 
   const logout = async () => {
+    const current = invalidateSession();
     try {
       const res = await apiFetch("/api/auth/logout", { method: "POST" });
       if (!res.ok) throw new Error();
     } catch {
+      if (current !== sessionGeneration()) return;
       window.alert("Não foi possível confirmar a saída. Sua sessão pode continuar válida no servidor. Tente novamente.");
       return;
     }
-    api.clearCache();
+    if (current !== sessionGeneration()) return;
+    invalidateSession();
     setUser(null);
   };
 
   const refreshUser = async () => {
+    const current = sessionGeneration();
     const me = await fetchMe();
-    if (me) setUser(me);
+    if (me && current === sessionGeneration()) setUser(me);
   };
 
   return (

@@ -77,21 +77,23 @@ export default function ChatView({initialPrompt, initialCourseId}: {
     return () => { live = false; invalidate(); };
   }, [initialCourseId,reload,open]);
 
-  async function create(title: string) {
+  async function create(title: string, token = ++run.current) {
     setBusy("Criando conversa…");
     setError("");
     setNotice("");
     setHistory(false);
     try {
       const session = await chatApi.createSession(initialCourseId, title);
+      if (token !== run.current) return;
       setSessions(prev => [session, ...prev]);
       setId(session.id);
       setMessages([]);
       setRetry(null);
       return session.id;
     } catch {
+      if (token !== run.current) return;
       setError("Não foi possível criar a conversa. Tente novamente.");
-    } finally { setBusy(""); }
+    } finally { if (token === run.current) setBusy(""); }
   }
 
   function interrupt() {
@@ -104,8 +106,8 @@ export default function ChatView({initialPrompt, initialCourseId}: {
   async function send() {
     const question = input.trim();
     if (!question || blocked || retry) return;
-    const beforeCreate = run.current;
-    const session = id || await create(question.slice(0, 30));
+    const beforeCreate = ++run.current;
+    const session = id || await create(question.slice(0, 30), beforeCreate);
     if (!session || beforeCreate !== run.current) return;
     const controller = new AbortController();
     stream.current = controller;

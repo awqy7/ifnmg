@@ -61,6 +61,17 @@ export default function SettingsView() {
   async function changeTheme(value:string) {
     setTheme(value);
     document.documentElement.dataset.theme=value;
+    if (user) {
+      try {
+        const key = `system-theme:${user.id}`;
+        if (value === "system") localStorage.setItem(key, "1");
+        else localStorage.removeItem(key);
+      } catch { /* O tema continua aplicado à página atual. */ }
+    }
+    if (value === "system") {
+      setSync("Tema do sistema aplicado localmente.");
+      return;
+    }
     setSync("Sincronizando…");
     try {
       await authApi.updateMe({theme:value});
@@ -113,7 +124,7 @@ export default function SettingsView() {
     {offline && <p role="status">Sem conexão. Reconecte para salvar as preferências na conta.</p>}
     <section>
       <h2>Aparência</h2>
-      <p className="mb-3 text-grafite">O tema é sincronizado com sua conta. A opção Sistema acompanha a aparência de cada aparelho.</p>
+      <p className="mb-3 text-grafite">Claro e Escuro sincronizam com sua conta. Sistema acompanha a aparência do aparelho apenas neste navegador.</p>
       <label>Tema
         <select value={theme} disabled={sync==="Sincronizando…"} onChange={e=>changeTheme(e.target.value)}>
           <option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Escuro</option>

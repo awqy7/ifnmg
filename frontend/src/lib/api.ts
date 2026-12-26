@@ -12,31 +12,55 @@ function notifyUnauthorized() {
   }
 }
 
-let renewal: Promise<void> | undefined;
-let generation = 0;
+function newSession() {
+  return { revision: 0, renewal: undefined as Promise<void> | undefined };
+}
 
-async function renewSession() {
+let session = newSession();
+
+export function sessionGeneration() {
+  return session;
+}
+
+export function invalidateSession() {
+  session = newSession();
+  api.clearCache();
+  return session;
+}
+
+function expire(current: typeof session, revision: number) {
+  if (current !== session || revision !== current.revision) return;
+  invalidateSession();
+  notifyUnauthorized();
+}
+
+async function renewSession(current: typeof session) {
+  const revision = current.revision;
   const res = await fetch("/api/auth/refresh", { method: "POST", credentials: "include" });
-  if (res.status === 401) {
-    api.clearCache();
-    notifyUnauthorized();
-  }
+  if (current !== session) return;
+  if (res.status === 401) expire(current, revision);
   if (!res.ok) throw new Error("Não foi possível renovar a sessão.");
-  generation++;
+  current.revision++;
 }
 
 export async function sessionFetch(path: string, options: RequestInit) {
-  const started = generation;
+  const current = session;
+  const started = current.revision;
   const res = await fetch(path, options);
   if (res.status !== 401 || path === "/api/auth/moodle-login" || path === "/api/auth/refresh") return res;
   options.signal?.throwIfAborted();
+  if (current !== session) return res;
   // Um 401 atrasado pode chegar depois da renovação compartilhada.
-  if (started === generation) {
-    renewal ??= renewSession().finally(() => { renewal = undefined; });
-    await renewal;
+  if (started === current.revision) {
+    current.renewal ??= renewSession(current).finally(() => { current.renewal = undefined; });
+    await current.renewal;
   }
   options.signal?.throwIfAborted();
-  return fetch(path, options);
+  if (current !== session) return res;
+  const revision = current.revision;
+  const retry = await fetch(path, options);
+  if (retry.status === 401) expire(current, revision);
+  return retry;
 }
 
 class ApiClient {
