@@ -5,6 +5,29 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useOffline } from "@/hooks/use-offline";
 import { chatApi, coursesApi } from "@/lib/api";
 
+import DailyReview from "./DailyReview";
+import { grades, dailyQueue, midnight, reconcile, record, type Book } from "@/lib/sm2";
+
+function reviewKey(storageKey: string) {
+  return `reviews:v1:${location.origin}:${storageKey}`;
+}
+
+function readBook(storageKey: string): Book | null {
+  const raw = localStorage.getItem(reviewKey(storageKey));
+  if (raw === null) return null;
+  const data: Book = JSON.parse(raw);
+  if (!Array.isArray(data?.cards) || !Array.isArray(data.introduced)
+    || !data.introduced.every(Number.isFinite)
+    || !data.cards.every(c => typeof c?.front === "string" && typeof c.back === "string"
+      && typeof c.cardId === "string" && typeof c.deckId === "string"
+      && (c.lastGrade === null || grades.includes(c.lastGrade))
+      && [c.nextReviewAt,c.intervalDays,c.easeFactor,c.repetitions,c.lapses].every(Number.isFinite))) {
+    throw new Error("Revisão inválida");
+  }
+  return data;
+}
+
+const makeId = () => crypto.randomUUID();
 type Card = {front:string; back:string};
 type Question = {question:string; options:string[]; correct:string; explanation?:string; justification?:string};
 type Library = {
@@ -32,11 +55,33 @@ function Study({storageKey}:{storageKey:string}) {
   const [listState,setListState] = useState("loading");
   const [text,setText] = useState("");
   const [mode,setMode] = useState<Mode>("cards");
-  const [review,setReview] = useState<Mode>();
+  const [review,setReview] = useState<Mode | "daily">();
   const [back,setBack] = useState(false);
   const [busy,setBusy] = useState("");
   const [error,setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
+
+  const [book, setBook] = useState<Book>({cards:[], introduced:[]});
+  const [now, setNow] = useState(() => Date.now());
+  const [reviewError, setReviewError] = useState("");
+  const queue = dailyQueue(book, now);
+
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const timer = setTimeout(update, midnight(now, 1) - Date.now() + 50);
+    window.addEventListener("focus", update);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", update);
+    };
+  }, [now]);
+
+  function persistBook(next: Book) {
+    localStorage.setItem(reviewKey(storageKey), JSON.stringify(next));
+    setBook(next);
+    setNow(Date.now());
+    setReviewError("");
+  }
 
   useEffect(()=>{
     try {
@@ -44,6 +89,16 @@ function Study({storageKey}:{storageKey:string}) {
       if (!saved || (saved.cards && !saved.cards.items?.[saved.cards.index]?.front)
         || (saved.quiz && (!saved.quiz.items?.length || !saved.quiz.answers))) throw new Error();
       setLibrary(saved);
+      try {
+        const data = readBook(storageKey);
+        if (data) {
+          setBook(data);
+        } else if (saved.cards) {
+          const migrated = reconcile({cards:[], introduced:[]}, "legacy", saved.cards.items, Date.now(), makeId);
+          localStorage.setItem(reviewKey(storageKey), JSON.stringify(migrated));
+          setBook(migrated);
+        }
+      } catch { setReviewError("Não foi possível abrir a revisão diária neste aparelho."); }
     } catch { setStorageError("Não foi possível abrir a cópia local."); }
   },[storageKey]);
 
@@ -69,7 +124,7 @@ function Study({storageKey}:{storageKey:string}) {
     return ()=>{live=false;};
   },[course,reload,offline]);
 
-  useEffect(()=>{ heading.current?.focus(); },[review,library.quiz?.done]);
+  useEffect(()=>{ if (review !== "daily") heading.current?.focus(); },[review,library.quiz?.done]);
 
   async function extract() {
     if(text && !confirm("Substituir o texto do editor pelo conteúdo do arquivo? O rascunho atual será perdido.")) return;
@@ -94,6 +149,10 @@ function Study({storageKey}:{storageKey:string}) {
       if(mode==="cards"){
         const {flashcards:items} = await chatApi.generateFlashcards(course || undefined,source,8);
         if(!items?.length || !items.every((c:Card)=>c.front && c.back)) throw new Error();
+        try {
+          const deckId = new TextEncoder().encode(course).length + ":" + course + material;
+          persistBook(reconcile(readBook(storageKey) ?? {cards:[], introduced:[]}, deckId, items, Date.now(), makeId));
+        } catch { setReviewError("Não foi possível incluir os cartões na revisão diária."); }
         save({...library,cards:{date,items,index:0}});
       } else {
         const {questions:items} = await chatApi.generateQuiz(course || undefined,source,5);
@@ -117,10 +176,20 @@ function Study({storageKey}:{storageKey:string}) {
   }
 
   return <div className="journal space-y-4">
-    <h1 ref={heading} tabIndex={-1}>{review==="quiz" ? "Simulado" : review ? "Flashcards" : "Estudos"}</h1>
+    <h1 ref={heading} tabIndex={-1}>{review==="quiz" ? "Simulado" : review==="daily" ? "Revisar hoje" : review ? "Flashcards" : "Estudos"}</h1>
     {offline && <p role="status">Sem conexão. Você pode revisar o que já foi salvo neste aparelho.</p>}
     {storageError && <p role="alert">{storageError}</p>}
     {review && <button className="action" onClick={()=>setReview(undefined)}>Voltar aos estudos</button>}
+    {reviewError && <p role="alert">{reviewError}</p>}
+    {review==="daily" && <DailyReview queue={queue} submit={(id,grade)=>{
+      try {
+        persistBook(record(readBook(storageKey) ?? {cards:[], introduced:[]}, id, grade, Date.now()));
+        return true;
+      } catch {
+        setReviewError("Nota não salva. Reabra Estudos para atualizar a fila ou confira o espaço disponível.");
+        return false;
+      }
+    }}/>}
     {review==="cards" && cards && <>
       <p role="status">Cartão {cards.index+1} de {cards.items.length}</p>
       <progress aria-label="Revisão" value={cards.index+1} max={cards.items.length}/>
@@ -158,6 +227,10 @@ function Study({storageKey}:{storageKey:string}) {
         </>}
     </>}
     {!review && <>
+      <section className="flex flex-wrap items-center justify-between gap-3">
+        <h2>{queue.length === 1 ? "1 cartão para hoje" : queue.length + " cartões para hoje"}</h2>
+        <button className="primary" disabled={!!busy || !queue.length} onClick={()=>setReview("daily")}>Revisar hoje</button>
+      </section>
       {(cards || quiz) && <section><h2>Retomar</h2>
         {(["cards","quiz"] as const).map(k=>library[k] && <button key={k} disabled={!!busy} className="action w-full flex-wrap justify-between border-b border-linha text-left"
           onClick={()=>{setBack(false);setReview(k);}}>Abrir {names[k]} <span className="text-sm text-grafite">{library[k].date}</span></button>)}
@@ -196,7 +269,7 @@ function Study({storageKey}:{storageKey:string}) {
               <option value="cards">Flashcards</option><option value="quiz">Simulado</option>
             </select>
           </label>
-          {library[mode] && <p>Ao gerar, você substituirá {mode==="cards"?"os últimos flashcards":"o último simulado"} e perderá o progresso anterior.</p>}
+          {library[mode] && <p>Ao gerar, você substituirá {mode==="cards"?"os últimos flashcards":"o último simulado"} {mode==="cards" ? "na leitura livre. A revisão atualiza o baralho da mesma disciplina e material." : "e perderá o progresso anterior."}</p>}
           {(!course || material) && !text.trim() && <p>{material?"Importe ou cole o texto do material.":"Escolha uma disciplina ou escreva um assunto."}</p>}
           <button className="primary" disabled={offline || text.length>30000 || (!!material || !course) && !text.trim()} onClick={generate}>Gerar {names[mode]}</button>
         </fieldset>
