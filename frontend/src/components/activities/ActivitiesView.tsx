@@ -5,7 +5,7 @@ import { CheckCircle2, RotateCcw } from "lucide-react";
 import { Activity as ActivityItem, statuses, sortActivities } from "@/lib/activity-order";
 import { ActivityRow, statusLabel } from "./ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
-import { activitiesApi } from "@/lib/api";
+import { activitiesApi, api, saveDownloadedFile } from "@/lib/api";
 import ManualCompletionDialog, { ManualCompletionReason } from "./ManualCompletionDialog";
 
 interface ActivitiesViewProps {
@@ -23,6 +23,22 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
   const [received, setReceived] = useState("");
   const [course, setCourse] = useState("");
   const [query, setQuery] = useState("");
+
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(false);
+
+  async function exportCalendar() {
+    setExporting(true);
+    setExportError(false);
+    try {
+      const { blob } = await api.download("/api/activities/export.ics");
+      saveDownloadedFile({ blob, filename: "prazos-ifnmg.ics" });
+    } catch {
+      setExportError(true);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const request = useRef(0);
   const [confirmationError, setConfirmationError] = useState("");
@@ -106,6 +122,11 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
   return (
     <div className="journal">
       <h1>Atividades</h1>
+      <button type="button" className="mt-3 underline disabled:opacity-60" disabled={exporting}
+        onClick={exportCalendar}>
+        {exporting ? "Exportando…" : "Exportar .ics"}
+      </button>
+      {exportError && <p role="alert">Não foi possível exportar os prazos. Tente novamente.</p>}
       <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <label>Disciplina
           <select value={course} onChange={e => setCourse(e.target.value)}>
