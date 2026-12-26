@@ -37,3 +37,4 @@ build/
 .vercel
 .env*
 .npm/
+node-compile-cache/
