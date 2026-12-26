@@ -42,7 +42,7 @@ class CalendarExportTests(unittest.TestCase):
         app = FastAPI()
         app.include_router(router)
         db = MagicMock()
-        db.query().join().filter().order_by.return_value = [row()]
+        db.query().options().join().filter().order_by.return_value = [row()]
         app.dependency_overrides[get_db] = lambda: db
         client = TestClient(app)
         path = "/api/activities/export.ics"

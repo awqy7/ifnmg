@@ -10,7 +10,7 @@ from urllib.parse import urljoin
 from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Body, Response, Query, Path as ApiPath, File, Form, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer, load_only
 from sqlalchemy import case, func
 
 from app.services.activity_source import refresh_source, save_source
@@ -262,7 +262,9 @@ def _pdf_filename(title: str) -> str:
 
 @router.get("/export.ics", response_class=Response)
 def export_deadlines(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    rows = db.query(Activity, Course.name).join(Course, Activity.course_id == Course.id).filter(
+    rows = db.query(Activity, Course.name).options(load_only(
+        Activity.id, Activity.title, Activity.url, Activity.status, Activity.due_date
+    )).join(Course, Activity.course_id == Course.id).filter(
         Activity.user_id == current_user.id,
         Activity.removed_at.is_(None),
         Activity.due_date.isnot(None),
@@ -301,7 +303,7 @@ async def list_activities(
         {"late": 0, "pending": 1, "submitted": 2, "manual_completed": 3, "closed": 4},
         value=Activity.status, else_=5,
     )
-    results = query.order_by(
+    results = query.options(defer(Activity.raw_data)).order_by(
         priority, Activity.due_date.asc().nullslast(), func.lower(Activity.title), Activity.id
     ).limit(limit).all()
 

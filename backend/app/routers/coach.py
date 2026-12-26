@@ -1,5 +1,7 @@
 """Treinador acadêmico."""
 import re
+from datetime import datetime, time, timedelta
+from sqlalchemy import and_, or_
 from typing import Literal
 
 from bs4 import BeautifulSoup
@@ -13,9 +15,9 @@ from app.routers.auth import get_current_user
 from app.services.ai_quota import consume_ai_request
 from app.services.ai_service import AIProvider, ai_service, is_provider_quota
 from app.services.activity_source import lock_sqlite
-from app.services.coach import risk_summary, weekly_plan
+from app.services.coach import local_day, risk_summary, weekly_plan
 from app.services.crypto_service import crypto_service
-from app.services.datetime_utils import utc_now_naive
+from app.services.datetime_utils import SAO_PAULO, to_utc_naive, utc_now_naive
 
 router = APIRouter(prefix="/api", tags=["Treinador"])
 
@@ -109,17 +111,29 @@ async def contract(activity_id: str, user: User = Depends(get_current_user),
     return result
 
 
-def dated(db, user_id, statuses):
-    return owned(db, user_id).filter(
-        Activity.status.in_(statuses), Activity.due_date.isnot(None)
-    ).order_by(Activity.due_date, Activity.id).all()
+def dated(db, user_id, *extra):
+    return db.query(Activity.id, Activity.title, Activity.due_date, Activity.activity_type,
+                    *extra).join(Activity.course).filter(
+        Activity.user_id == user_id, Course.user_id == user_id,
+        Activity.removed_at.is_(None), Activity.due_date.isnot(None)
+    ).order_by(Activity.due_date, Activity.id)
 
 
 @router.get("/planner/week")
 def week(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return weekly_plan(dated(db, user.id, ["pending", "late"]), utc_now_naive())
+    now = utc_now_naive()
+    end = datetime.combine(local_day(now) + timedelta(days=7), time.min, SAO_PAULO)
+    # weekly_plan filters by suggested start, up to 4h * 1.3 before delivery.
+    cutoff = to_utc_naive(end) + timedelta(hours=5.2)
+    rows = dated(db, user.id, Course.name.label("course_name"),
+                 Activity.raw_data["contract"].label("contract")).filter(
+        Activity.status.in_(("pending", "late")), Activity.due_date < cutoff)
+    return weekly_plan(rows, now)
 
 
 @router.get("/risk/summary")
 def risk(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return risk_summary(dated(db, user.id, ["pending", "late", "submitted"]), utc_now_naive())
+    rows = dated(db, user.id, Activity.status, Activity.moodle_submission_at).filter(
+        or_(Activity.status.in_(("pending", "late")),
+            and_(Activity.status == "submitted", Activity.moodle_submission_at.isnot(None))))
+    return risk_summary(rows, utc_now_naive())

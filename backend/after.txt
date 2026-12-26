@@ -1,0 +1,16 @@
+activities?limit=200 24.16 25.3 323759 1
+SEARCH activities USING INDEX ix_activities_user_moodle (user_id=?)
+SEARCH courses USING INDEX sqlite_autoindex_courses_1 (id=?)
+USE TEMP B-TREE FOR ORDER BY
+planner/week 19.45 20.87 18683 1
+SEARCH activities USING INDEX ix_activities_user_due (user_id=? AND due_date>? AND due_date<?)
+SEARCH courses USING INDEX sqlite_autoindex_courses_1 (id=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+risk/summary 23.69 25.8 48495 1
+SEARCH activities USING INDEX ix_activities_user_due (user_id=? AND due_date>?)
+SEARCH courses USING INDEX sqlite_autoindex_courses_1 (id=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY
+activities/export.ics 26.19 28.16 114133 1
+SEARCH activities USING INDEX ix_activities_user_due (user_id=? AND due_date>?)
+SEARCH courses USING INDEX sqlite_autoindex_courses_1 (id=?)
+USE TEMP B-TREE FOR LAST TERM OF ORDER BY

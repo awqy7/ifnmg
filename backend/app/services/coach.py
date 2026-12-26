@@ -28,7 +28,7 @@ def weekly_plan(activities, now):
         if due <= now:
             overdue.append(a)
             continue
-        contract = (a.raw_data or {}).get("contract") or {}
+        contract = (a.contract if hasattr(a, "contract") else (a.raw_data or {}).get("contract")) or {}
         hours = {"leve": .5, "medio": 2, "pesado": 4}.get(contract.get("estimated_effort"))
         reason = "Esforço do contrato"
         if not hours:
@@ -53,7 +53,7 @@ def weekly_plan(activities, now):
         if start > target:
             reason += ", início ideal já comprometido"
         days[slot]["items"].append(dict(
-            activity_id=a.id, title=a.title, course_name=a.course.name,
+            activity_id=a.id, title=a.title, course_name=a.course_name if hasattr(a, "course_name") else a.course.name,
             due=utc_iso(a.due_date), effort_hours=hours, start_by=utc_iso(start),
             reason=reason + " (folga prevista de 30%)"))
     backlog = []
