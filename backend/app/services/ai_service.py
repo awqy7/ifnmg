@@ -14,21 +14,15 @@ logger = logging.getLogger(__name__)
 for _llm_name in ("litellm", "LiteLLM", "litellm.utils", "litellm_logging"):
     logging.getLogger(_llm_name).setLevel(logging.WARNING)
 
-# Padrões sensíveis que podem aparecer em mensagens de erro do litellm
-_SENSITIVE_RE = re.compile(
-    r'(?i)'
-    r'(gsk_[A-Za-z0-9_-]+|'          # Groq API keys
-    r'sk-[A-Za-z0-9_-]+|'             # OpenAI API keys
-    r'AIza[\w-]+|'                    # Google/Gemini API keys
-    r'Authorization:\s*Bearer\s+\S+|' # Bearer tokens
-    r'(password|senha|secret|token|key)=[^\s&]+)',  # key=value pairs
-)
-
-
 def _safe_error(e: Exception) -> str:
-    """Extrai mensagem de erro removendo dados sensíveis (API keys, tokens)."""
-    msg = str(e) or type(e).__name__
-    return _SENSITIVE_RE.sub('[REDACTED]', msg)
+    code = getattr(e, "status_code", None)
+    return f"{type(e).__name__} HTTP {code if type(code) is int else '-'}"
+
+
+def is_provider_quota(e):
+    return (getattr(e, "status_code", None) == 429
+            or type(e).__name__ == "RateLimitError"
+            or bool(re.search(r"\b429\b|rate[ _]limit|insufficient_quota|quota exceeded|resource_exhausted", str(e), re.I)))
 
 
 def _strip_thinking(text: str) -> str:
@@ -270,14 +264,14 @@ class AIService:
                 return _strip_thinking(content)
             except Exception as e:
                 last_error = e
-                if provider == AIProvider.GROQ and _is_context_overflow(_safe_error(e)):
+                if provider == AIProvider.GROQ and _is_context_overflow(str(e)):
                     logger.warning(
                         "Contexto excede o limite do Groq; tentando contexto reduzido"
                     )
                     continue
                 break
 
-        error_message = _safe_error(last_error).lower() if last_error else ""
+        error_message = str(last_error).lower() if last_error else ""
         if provider == AIProvider.GROQ and last_error is not None and any(
             marker in error_message for marker in (
                 "model_not_found", "does not exist", "do not have access",
@@ -301,6 +295,8 @@ class AIService:
                 content = response.choices[0].message.content or ""
                 return _strip_thinking(content)
             except Exception as fallback_err:
+                if is_provider_quota(fallback_err):
+                    last_error = fallback_err
                 logger.error("Fallback Groq falhou: %s", _safe_error(fallback_err))
 
         logger.error(
@@ -358,7 +354,7 @@ class AIService:
                 temperature=0,
             )
             if not response.strip():
-                raise RuntimeError("O provedor respondeu sem conteúdo")
+                return {"success": False, "provider": provider, "error": "O provedor respondeu sem conteúdo"}
             return {"success": True, "provider": provider, "response": response}
         except Exception as e:
             return {"success": False, "provider": provider, "error": _safe_error(e)}
@@ -439,7 +435,7 @@ Materiais recentes: {materials_str if materials_str else 'Nenhum material recent
                     content = " ".join(words)
                 return content
         except Exception as e:
-            logger.warning("Falha na geração com IA externa (%s). Acionando gerador inteligente acadêmico: %s", provider, e)
+            logger.warning("Falha na geração com IA externa (%s). Acionando gerador inteligente acadêmico: %s", provider, _safe_error(e))
 
         # Fallback determinístico
         return self.generate_smart_fallback_briefing(
@@ -510,7 +506,7 @@ Sem texto adicional, apenas o JSON."""
                 return [c for c in data if isinstance(c, dict) and c.get("front") and c.get("back")]
             logger.warning("Flashcards: JSON não encontrado na resposta (%d chars)", len(response))
         except Exception as e:
-            logger.error("Erro ao gerar flashcards: %s", e)
+            logger.error("Erro ao gerar flashcards: %s", _safe_error(e))
         return []
 
     async def generate_quiz(
@@ -550,7 +546,7 @@ Retorne SOMENTE JSON válido no formato:
                 return [q for q in questions if isinstance(q, dict) and q.get("question")]
             logger.warning("Simulado: JSON não encontrado na resposta (%d chars)", len(response))
         except Exception as e:
-            logger.error("Erro ao gerar simulado: %s", e)
+            logger.error("Erro ao gerar simulado: %s", _safe_error(e))
         return []
 
     async def generate_activity_draft(

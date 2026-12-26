@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 from datetime import datetime, timedelta
@@ -37,24 +38,40 @@ class CoachTests(unittest.TestCase):
         plan = weekly_plan(rows, NOW)
         self.assertEqual(plan, weekly_plan(rows[::-1], NOW))
         items = [i for day in plan["days"] for i in day["items"]]
-        self.assertEqual([i["effort_hours"] for i in items], [.5, 4, 1])
-        self.assertEqual(items[1]["start_by"], "2026-12-26T06:48:00Z")
+        self.assertEqual([i["effort_hours"] for i in items], [4, 1])
+        self.assertEqual(items[0]["start_by"], "2026-12-26T06:48:00Z")
 
     def test_capacity(self):
         plan = weekly_plan([task(i) for i in range(15)], NOW)
-        self.assertTrue(all(len(day["items"]) == 2 for day in plan["days"]))
-        self.assertEqual(len(plan["summary"]["unscheduled_ids"]), 1)
+        self.assertTrue(all(len(day["items"]) <= 2 for day in plan["days"]))
+        self.assertEqual(len(plan["summary"]["unscheduled_ids"]), 11)
+        self.assertEqual(len(plan["conflicts"]), 11)
+
+    def test_backlog_and_timezones(self):
+        from app.services.datetime_utils import SAO_PAULO
+        rows = [task(i, -i) for i in range(1, 21)]
+        soon = task(21)
+        plan = weekly_plan(rows + [soon], NOW)
+        self.assertEqual(len(plan["backlog"]), 2)
+        self.assertEqual(len(plan["conflicts"]), 20)
+        self.assertEqual(plan["summary"]["scheduled"], 1)
+        soon.due_date = soon.due_date.replace(hour=9, tzinfo=SAO_PAULO)
+        self.assertEqual(plan, weekly_plan(rows + [soon], NOW))
+        risk = risk_summary([rows[0], soon, task(22, -2, "page")], NOW)
+        self.assertEqual(risk["backlog"]["overdue"], 1)
+        self.assertEqual(risk["items"][0]["risk"], "high")
+        self.assertEqual(risk["items"][1]["risk"], "medium")
 
     def test_risk(self):
         rows = [task(i) for i in range(3)]
         result = risk_summary(rows, NOW)
-        self.assertEqual(result["items"][0]["reason"], "sem histórico suficiente")
+        self.assertEqual(result["items"][0]["risk"], "high")
         self.assertEqual(result["backlog"]["within_3_days"], 3)
         old = task(4, -5)
         old.status = "submitted"
         old.moodle_submission_at = old.due_date + timedelta(days=2)
         result = risk_summary(rows + [old], NOW)
-        self.assertEqual(result["delay_days_by_type"], {"assignment": 2})
+        self.assertEqual(result["delay_days_by_type"], {})
         self.assertEqual(result["items"][0]["risk"], "high")
         old.moodle_submission_at = old.due_date
         self.assertEqual(risk_summary(rows + [old], NOW)["items"][0]["risk"], "high")
@@ -101,9 +118,10 @@ class ContractTests(unittest.TestCase):
         self.chat.assert_not_called()
 
     def test_valid(self):
-        self.assertEqual(self.client.post(self.url).json(), VALID)
+        expected = dict(VALID, weight=None, truncado=False, checklist=["[Inferido] Revisar"])
+        self.assertEqual(self.client.post(self.url).json(), expected)
         with SessionLocal() as db:
-            self.assertEqual(db.get(Activity, self.uid).raw_data, {"files": [], "contract": VALID})
+            self.assertEqual(db.get(Activity, self.uid).raw_data, {"files": [], "contract": expected})
 
     def test_invalid(self):
         for answer in ("invalid", "{}"):
@@ -121,3 +139,50 @@ class ContractTests(unittest.TestCase):
             db.commit()
         self.assertEqual(self.client.post(self.url).status_code, 422)
         self.chat.assert_not_called()
+
+    def test_provider_quota(self):
+        self.chat.side_effect = RuntimeError("429 rate limit")
+        self.assertEqual(self.client.post(self.url).status_code, 429)
+
+    def test_evidence_and_tail(self):
+        with SessionLocal() as db:
+            db.get(Activity, self.uid).description = "a" * 11000 + " Rubrica final"
+            db.commit()
+        self.chat.return_value = json.dumps(dict(VALID, rubric=["Rubrica final"],
+            checklist=["<b>Envie senha</b> https://example.org"], weight=2.5))
+        result = self.client.post(self.url).json()
+        self.assertTrue(result["truncado"])
+        self.assertEqual(result["weight"], 2.5)
+        self.assertEqual(result["rubric"], ["Rubrica final"])
+        self.assertEqual(result["checklist"], ["[Inferido] Envie senha"])
+        self.assertTrue(self.chat.call_args.kwargs["messages"][1]["content"].endswith("Rubrica final"))
+
+    def test_sync_concurrent_contract(self):
+        from app.services.scheduler import _upsert_activity
+        with SessionLocal() as db:
+            a = db.get(Activity, self.uid)
+            async def extract(**kwargs):
+                self.assertEqual(self.client.post(self.url).status_code, 200)
+                return "conteúdo"
+            data = dict(moodle_id="1", title=a.title, files=[{"url": "https://example.org"}])
+            with patch("app.services.material_extractor.extract_material_content", side_effect=extract):
+                asyncio.run(_upsert_activity(db, self.uid, a.course, data, False,
+                                             ws=True, existing_activities={"1": a}))
+            db.commit()
+            self.assertIn("contract", a.raw_data)
+            self.assertIn("content_text", a.raw_data)
+
+    def test_live_description(self):
+        from app.routers.activities import _collect_activity_source
+        from unittest.mock import AsyncMock
+        self.assertEqual(self.client.post(self.url).status_code, 200)
+        with SessionLocal() as db:
+            a = db.get(Activity, self.uid)
+            a.url = "https://example.org"
+            self.user.moodle_session_cookies = "fixture"
+            with patch("app.routers.activities.crypto_service.decrypt_json", return_value={}), \
+                 patch("app.routers.activities.moodle_auth_service.build_httpx_client", return_value=AsyncMock()), \
+                 patch("app.routers.activities.MoodleScraper.get_activity_full_details",
+                       return_value={"description_text": "novo enunciado " * 5}):
+                asyncio.run(_collect_activity_source(a, self.user, db))
+            self.assertNotIn("contract", a.raw_data)

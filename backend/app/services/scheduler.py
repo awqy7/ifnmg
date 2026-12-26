@@ -17,6 +17,7 @@ from apscheduler.triggers.cron import CronTrigger
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
+from app.services.activity_source import refresh_source, save_source
 from app.database import SessionLocal
 from app.config import settings
 from app.services.activity_status import effective_activity_status, normalise_moodle_status
@@ -217,6 +218,49 @@ async def _upsert_activity(
         # apenas informativa; o status real vem do endpoint de submissão.
         moodle_status = activity.moodle_status
 
+    act_data = dict(act_data)
+    for key in ("contract", "content_text", "content_fingerprint", "content_extraction_at"):
+        act_data.pop(key, None)
+    # Extração automática de anexos de atividades (PDFs, etc) para a IA ter acesso imediato
+    files_list = act_data.get("files") or []
+    if not files_list and activity and activity.raw_data and isinstance(activity.raw_data, dict):
+        files_list = activity.raw_data.get("files") or []
+
+    raw_data = (activity.raw_data or {}) if activity else {}
+    extracted = {}
+    files_fingerprint = hashlib.sha256(
+        json.dumps(files_list, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest() if files_list else None
+    source_changed = bool(files_fingerprint and raw_data.get("content_fingerprint") != files_fingerprint)
+    has_budget = extraction_budget is None or extraction_budget[0] > 0
+    if files_list and source_changed and has_budget and (ws or client):
+        if extraction_budget is not None:
+            extraction_budget[0] -= 1
+        try:
+            from app.services.material_extractor import extract_material_content
+            extracted_parts = []
+            for file_item in files_list[:6]:
+                f_url = file_item.get("fileurl") or file_item.get("url")
+                f_name = file_item.get("filename") or file_item.get("name", "")
+                f_mime = file_item.get("mimetype", "")
+                if f_url:
+                    text_extracted = await extract_material_content(
+                        ws=ws,
+                        client=client,
+                        fileurl=f_url,
+                        filename=f_name,
+                        mimetype=f_mime,
+                    )
+                    if text_extracted:
+                        extracted_parts.append(f"[{f_name}]:\n{text_extracted}")
+            if extracted_parts:
+                extracted["content_text"] = "\n\n".join(extracted_parts)[:25000]
+            extracted["content_fingerprint"] = files_fingerprint
+            extracted["content_extraction_at"] = utc_now_naive().isoformat()
+            act_data.update(extracted)
+        except Exception as e:
+            logger.debug(f"Erro ao extrair anexo da atividade {mid}: {e}")
+
     created = False
     if not activity:
         activity = Activity(
@@ -246,28 +290,18 @@ async def _upsert_activity(
             existing_activities[mid] = activity
         created = True
     else:
+        raw_data = refresh_source(db, activity)
         # UPDATE: mantém dados sempre atualizados com o Moodle
         activity.title = act_data["title"] or activity.title
         activity.activity_type = act_data.get("type") or activity.activity_type
-        previous_description = activity.description
-        if "description" in act_data:
-            activity.description = act_data.get("description") or ""
+        description = (act_data.get("description") or "") if "description" in act_data else activity.description
         if "due_date" in act_data and activity.due_date != due_date:
             activity.due_date = due_date
             activity.notified_thresholds = {}
         if "url" in act_data:
             activity.url = act_data.get("url") or ""
-        raw_data = dict(activity.raw_data or {})
-        preserved_content = {
-            key: raw_data.get(key)
-            for key in ("content_text", "content_fingerprint", "content_extraction_at")
-            if raw_data.get(key) is not None
-        }
         raw_data.update(act_data)
-        raw_data.update(preserved_content)
-        if previous_description != activity.description:
-            raw_data.pop("contract", None)
-        activity.raw_data = raw_data
+        save_source(activity, description, raw_data)
         activity.moodle_status = moodle_status
         activity.moodle_submission_at = (
             moodle_submission_at if moodle_status in {"submitted", "graded"} else None
@@ -285,45 +319,6 @@ async def _upsert_activity(
         activity.removed_at = None
         # Atividade existente: não é nova
         activity.is_new = False
-
-    # Extração automática de anexos de atividades (PDFs, etc) para a IA ter acesso imediato
-    files_list = act_data.get("files") or []
-    if not files_list and activity.raw_data and isinstance(activity.raw_data, dict):
-        files_list = activity.raw_data.get("files") or []
-
-    raw_data = dict(activity.raw_data or {})
-    files_fingerprint = hashlib.sha256(
-        json.dumps(files_list, sort_keys=True, default=str).encode("utf-8")
-    ).hexdigest() if files_list else None
-    source_changed = bool(files_fingerprint and raw_data.get("content_fingerprint") != files_fingerprint)
-    has_budget = extraction_budget is None or extraction_budget[0] > 0
-    if files_list and source_changed and has_budget and (ws or client):
-        if extraction_budget is not None:
-            extraction_budget[0] -= 1
-        try:
-            from app.services.material_extractor import extract_material_content
-            extracted_parts = []
-            for file_item in files_list[:6]:
-                f_url = file_item.get("fileurl") or file_item.get("url")
-                f_name = file_item.get("filename") or file_item.get("name", "")
-                f_mime = file_item.get("mimetype", "")
-                if f_url:
-                    text_extracted = await extract_material_content(
-                        ws=ws,
-                        client=client,
-                        fileurl=f_url,
-                        filename=f_name,
-                        mimetype=f_mime,
-                    )
-                    if text_extracted:
-                        extracted_parts.append(f"[{f_name}]:\n{text_extracted}")
-            if extracted_parts:
-                raw_data["content_text"] = "\n\n".join(extracted_parts)[:25000]
-            raw_data["content_fingerprint"] = files_fingerprint
-            raw_data["content_extraction_at"] = utc_now_naive().isoformat()
-            activity.raw_data = raw_data
-        except Exception as e:
-            logger.debug(f"Erro ao extrair anexo da atividade {mid}: {e}")
 
     # A confirmação manual permanece separada da confirmação oficial.
     new_status = effective_activity_status(

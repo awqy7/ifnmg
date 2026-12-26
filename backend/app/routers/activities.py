@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import case, func
 
+from app.services.activity_source import refresh_source, save_source
 from app.services.calendar_export import calendar_export
 from app.database import get_db
 from app.models import User, Activity, Course
@@ -179,8 +180,6 @@ def _is_extractable_attachment(file_data: dict) -> bool:
 
 async def _collect_activity_source(activity: Activity, user: User, db: Session) -> tuple[str, str]:
     """Obtém enunciado atualizado e texto dos anexos da atividade."""
-    raw_data = dict(activity.raw_data or {})
-    saved_files = raw_data.get("files", [])
     live_details: dict = {}
 
     if user.moodle_session_cookies and activity.url:
@@ -198,13 +197,16 @@ async def _collect_activity_source(activity: Activity, user: User, db: Session) 
         except Exception as exc:
             logger.warning("Não foi possível atualizar atividade %s: %s", activity.id, exc)
 
+    raw_data = refresh_source(db, activity)
+    saved_files = raw_data.get("files", [])
+    description = activity.description
     live_description = str(live_details.get("description_text") or "").strip()
     if live_description and len(live_description) >= len(activity.description or ""):
-        activity.description = live_description[:MAX_ACTIVITY_SOURCE_CHARS]
+        description = live_description[:MAX_ACTIVITY_SOURCE_CHARS]
 
     attachments = _unique_attachments(saved_files, live_details.get("files", []))
     raw_data["files"] = attachments
-    activity.raw_data = raw_data
+    save_source(activity, description, raw_data)
     db.commit()
 
     source_parts = []
