@@ -1,13 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
-import { CheckCircle2, RotateCcw } from "lucide-react";
 import { Activity as ActivityItem, statuses } from "@/lib/activity-order";
 import { ActivityRow, statusLabel } from "./ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
-import { activitiesApi, api, saveDownloadedFile } from "@/lib/api";
-import ManualCompletionDialog, { ManualCompletionReason } from "./ManualCompletionDialog";
-
+import { api, saveDownloadedFile } from "@/lib/api";
 import type { useActivities } from "@/hooks/use-activities";
 import { filterActivities } from "@/lib/daily";
 import { ActivityJournal } from "./Journal";
@@ -19,9 +16,7 @@ interface ActivitiesViewProps {
 }
 
 export default function ActivitiesView({ openActivity, list, focusSearch }: ActivitiesViewProps) {
-  const { activities, loading, error, received, loadActivities, updateActivity } = list;
-  const [selectedForCompletion, setSelectedForCompletion] = useState<ActivityItem | null>(null);
-  const [updating, setUpdating] = useState(false);
+  const { activities, loading, error, received, loadActivities } = list;
   const [filter, setFilter] = useState<string>("all");
   const offline = useOffline();
   const [course, setCourse] = useState("");
@@ -42,38 +37,6 @@ export default function ActivitiesView({ openActivity, list, focusSearch }: Acti
       setExporting(false);
     }
   }
-
-  const [confirmationError, setConfirmationError] = useState("");
-  const handleToggleStatus = (e: React.MouseEvent, activity: ActivityItem) => {
-    e.stopPropagation();
-    if (activity.status === "submitted") return;
-    setConfirmationError("");
-    setSelectedForCompletion(activity);
-  };
-
-  const handleManualCompletion = async (
-    completed: boolean,
-    reason: ManualCompletionReason,
-    note?: string
-  ) => {
-    if (!selectedForCompletion) return;
-    setConfirmationError("");
-    setUpdating(true);
-    try {
-      const result = await activitiesApi.updateManualCompletion(
-        selectedForCompletion.id,
-        completed,
-        reason,
-        note
-      );
-      updateActivity(selectedForCompletion.id, result);
-      setSelectedForCompletion(null);
-    } catch (err) {
-      setConfirmationError(err instanceof Error ? err.message : "Não foi possível atualizar a atividade.");
-    } finally {
-      setUpdating(false);
-    }
-  };
 
   const courses = useMemo(() => Array.from(new Set(activities.map(a => a.course_name).filter(Boolean)))
     .sort((a, b) => a.localeCompare(b, "pt-BR")), [activities]);
@@ -141,27 +104,9 @@ export default function ActivitiesView({ openActivity, list, focusSearch }: Acti
           <li key={item.id} className="flex items-center border-t border-linha">
             <ActivityRow item={item} open={openActivity} />
             <ActivityJournal id={item.id} compact />
-            {item.status !== "submitted" &&
-              <button className="grid place-items-center text-campus"
-                title={item.status === "manual_completed" ? "Desfazer conclusão" : "Marcar como concluída"}
-                aria-label={(item.status === "manual_completed" ? "Desfazer conclusão de " : "Marcar como concluída ") + item.title}
-                onClick={e => handleToggleStatus(e, item)}>
-                {item.status === "manual_completed" ? <RotateCcw size={20} /> : <CheckCircle2 size={20} />}
-              </button>}
           </li>
         ))}
       </ul>
-      {selectedForCompletion && (
-        <ManualCompletionDialog
-          open={Boolean(selectedForCompletion)}
-          activityTitle={selectedForCompletion.title}
-          alreadyCompleted={selectedForCompletion.status === "manual_completed"}
-          loading={updating}
-          actionError={confirmationError}
-          onClose={() => setSelectedForCompletion(null)}
-          onConfirm={handleManualCompletion}
-        />
-      )}
     </div>
   );
 }

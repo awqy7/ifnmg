@@ -6,7 +6,7 @@ const dateLabel = new Intl.DateTimeFormat("pt-BR", {
   weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC",
 });
 
-export default memo(function WeekPlan({ open }: { open: (id: string) => void }) {
+export default memo(function WeekPlan({ open, onWeek }: { onWeek: (week: Week) => void; open: (id: string) => void }) {
   const [week, setWeek] = useState<Week>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -16,14 +16,14 @@ export default memo(function WeekPlan({ open }: { open: (id: string) => void }) 
   useEffect(() => {
     let active = true;
     coach.week().then(data => {
-      if (active) setWeek(data);
+      if (active) { setWeek(data); onWeek(data); }
     }).catch(err => {
       if (active) setError(err.message);
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [revision]);
+  }, [revision, onWeek]);
 
   useEffect(() => {
     if (revision && !loading) result.current?.focus();

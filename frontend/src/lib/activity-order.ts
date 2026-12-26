@@ -34,3 +34,26 @@ export function firstFocus(ordered: readonly Activity[]) {
   return ordered.find(item => (item.status === "late" || item.status === "pending") &&
     Number.isFinite(deadline(item.due_date)));
 }
+
+import type { Risk, Week } from "./coach";
+
+export function dailyPlan(items: Activity[], risks: Map<string, Risk>, week?: Week, now = new Date()) {
+  const starts = new Map(week?.days?.flatMap(day =>
+    day.items.map(slot => [slot.activity_id, deadline(slot.start_by)] as const)));
+  const weight = { high: 2, medium: 1, low: 0 };
+  const open = items.filter(a => a.status === "pending" || a.status === "late");
+  const due = (a: Activity) => deadline(a.due_date);
+  const start = (a: Activity) => Math.min(due(a), starts.get(a.id) ?? Infinity);
+  const risk = (a: Activity) => weight[risks.get(a.id)?.risk ?? "low"];
+  // Preserve the existing ordering for ties. Already actionable tasks share priority.
+  const priority = (a: Activity) => Math.max(now.getTime(), start(a));
+  const [focus, ...rest] = open.sort((a,b) => priority(a) - priority(b) || risk(b) - risk(a));
+  const tomorrow = new Date(now).setHours(24,0,0,0);
+  const monday = new Date(now).setHours(24 * (8 - (now.getDay() || 7)),0,0,0);
+  const group = (a: Activity) => due(a) < tomorrow ? "Hoje" : due(a) < monday ? "Esta semana" : "Depois";
+  const next = open.filter(a => due(a) >= now.getTime()).sort((a,b) => due(a) - due(b))[0];
+  const upcoming = rest.sort((a,b) => due(a) - due(b)).slice(0,3);
+  return { focus, next, groups: ["Hoje", "Esta semana", "Depois"].map(label => ({ label, rows: upcoming.filter(a => group(a) === label) })),
+    pending: open.filter(a => a.status === "pending").length,
+    late: open.filter(a => a.status === "late").length };
+}

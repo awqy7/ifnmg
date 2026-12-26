@@ -1,12 +1,14 @@
 "use client";
 
 import WeekPlan from "./WeekPlan";
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { memo, useContext, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { ViewType } from "./Dashboard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSync } from "@/contexts/SyncContext";
-import { Activity, sortActivities, firstFocus } from "@/lib/activity-order";
-import { ActivityRow } from "../activities/ActivityRow";
+import { Activity, sortActivities, dailyPlan } from "@/lib/activity-order";
+import { Risks, RiskBadge } from "../activities/RiskBadge";
+import type { Week } from "@/lib/coach";
+import { ActivityRow, Badge, fullDate } from "../activities/ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
 import { ArrowRight } from "lucide-react";
 import { briefingApi, dashboardApi } from "@/lib/api";
@@ -16,6 +18,7 @@ import type { useActivities } from "@/hooks/use-activities";
 import { weekly } from "@/lib/daily";
 
 interface DashboardHomeProps {
+  riskError: string;
   list: ReturnType<typeof useActivities>;
   target: string;
   setTarget: (value: string) => void;
@@ -25,7 +28,7 @@ interface DashboardHomeProps {
   openActivity: (activityId: string, item?: Activity) => void;
 }
 
-export default function DashboardHome({ onNavigate, openChat, openActivity, list, search, target, setTarget }: DashboardHomeProps) {
+export default function DashboardHome({ riskError, onNavigate, openChat, openActivity, list, search, target, setTarget }: DashboardHomeProps) {
   const { user } = useAuth();
   const { syncing } = useSync();
   const [briefing, setBriefing] = useState<any | null>(null);
@@ -95,26 +98,65 @@ export default function DashboardHome({ onNavigate, openChat, openActivity, list
     }
   };
 
-  const focus = firstFocus(pendingActivities);
-  const pending = briefing?.metrics?.pending ?? pendingActivities.filter(a => a.status === "pending").length;
-  const late = briefing?.metrics?.late ?? pendingActivities.filter(a => a.status === "late").length;
+  const [week, setWeek] = useState<Week>();
+  const risks = useContext(Risks);
+  const items = list.received ? list.activities : pendingActivities;
+  const plan = useMemo(() => dailyPlan(items, risks, week), [items, risks, week]);
+  const { pending, late, focus, next } = plan;
+  const [seen, setSeen] = useState<boolean>();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const key = user && "ifnmg:welcome:" + user.id; // localStorage is scoped to the server origin.
+  useEffect(() => {
+    if (!key) return;
+    try { setSeen(localStorage.getItem(key) === "1"); }
+    catch { setSeen(false); }
+  }, [key]);
+  const waiting = seen === undefined || (!seen && syncing) ||
+    (!list.received && (list.loading || (!received && loadingBriefing)));
+  const ready = !waiting && !!(list.received || received);
+  useEffect(() => {
+    if (ready && document.activeElement === document.body) heading.current?.focus();
+  }, [ready, seen]);
+
+  function finish() {
+    if (!key) return;
+    try { localStorage.setItem(key, "1"); } catch { /* Session only */ }
+    setSeen(true);
+    heading.current?.focus();
+  }
+
   return (
     <div className="journal">
-      <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-        <h1>Hoje</h1>
-        <time className="text-grafite">{new Date().toLocaleDateString("pt-BR", { dateStyle: "full" })}</time>
-      </div>
-      {loadingBriefing && <p role="status">Consultando prazos e resumo…</p>}
-      {(offline || dataError) && <p role="alert">
-        {offline ? "Sem conexão." : dataError} {received && "Consulta de " + received + ". "}
-        <button className="action" onClick={loadData} disabled={offline || loadingBriefing}>Tentar novamente</button>
+      <h1 ref={heading} tabIndex={-1} className="mb-5">{seen ? "O que você deve começar hoje?" : "Seu dia em 3 números"}</h1>
+      {waiting && <p role="status">Atualizando atividades e prazos…</p>}
+      {(offline || (!list.received && list.error && dataError)) && <p role="alert">
+        {offline ? "Sem conexão." : list.error}
+        <button className="action" disabled={offline || list.loading} onClick={list.loadActivities}>Tentar novamente</button>
       </p>}
-      {focus ? <ActivityRow item={focus} focus open={openActivity} /> :
-        received && <p>Nenhuma atividade em aberto com prazo válido.</p>}
+      {ready && <>
+        {!seen && <dl className="mb-6 flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
+          <div><dt>Pendentes</dt><dd className="text-xl font-bold">{pending}</dd></div>
+          <div><dt>Atrasadas</dt><dd className="text-xl font-bold">{late}</dd></div>
+          <div><dt>Próximo prazo</dt><dd className="font-bold">{next ? fullDate(next.due_date) : "Nenhum agendado"}</dd></div>
+        </dl>}
+        <Priority item={focus} open={openActivity} />
+        {!seen ? <button className="action mt-3" onClick={finish}>Concluir</button> :
+          plan.groups.map(({label, rows}) => rows.length > 0 && <section key={label}>
+            <h2>{label}</h2>
+            {rows.map(item => <ActivityRow key={item.id} item={item} open={openActivity} />)}
+          </section>)}
+      </>}
+      <div hidden={!seen}>
       <button className="action mt-2 gap-2" onClick={() => onNavigate("atividades")}>Ver atividades <ArrowRight size={18} /></button>
       <button className="action ml-2" onClick={search}>Buscar atividades (Ctrl/⌘ K)</button>
+      <details className="mt-5 border-t border-linha">
+      <summary className="cursor-pointer py-4 font-semibold text-campus">Ver mais · Semana, metas, resumo e tutor</summary>
+      {riskError && <p role="status">Riscos indisponíveis. {riskError}</p>}
+      {dataError && <p role="alert">{dataError} {received && "Consulta de " + received}
+        <button className="action" disabled={offline || loadingBriefing} onClick={loadData}>Tentar novamente</button>
+      </p>}
       <WeeklyGoal target={target} setTarget={setTarget} list={list} />
-      <WeekPlan open={openActivity} />
+      <WeekPlan onWeek={setWeek} open={openActivity} />
       {received && <>
         <section>
           <h2>Resumo do dia</h2>
@@ -154,18 +196,33 @@ export default function DashboardHome({ onNavigate, openChat, openActivity, list
           </div>
         </section>
       </>}
+      </details>
+      </div>
     </div>
   );
 }
 
-function WeeklyGoal({ list, target, setTarget }: Pick<DashboardHomeProps, "list" | "target" | "setTarget">) {
+const Priority = memo(function Priority({ item, open }: {
+  item?: Activity; open: DashboardHomeProps["openActivity"];
+}) {
+  if (!item) return <p>Nenhuma atividade em aberto.</p>;
+  return <article className="focus-entry rounded-foco bg-folha break-words">
+    <p className="text-grafite">{item.course_name || "Disciplina IFNMG"}</p>
+    <h2>{item.title}</h2>
+    <p>{fullDate(item.due_date)}</p>
+    <Badge status={item.status} /><RiskBadge id={item.id} />
+    <div className="mt-4"><button className="primary" onClick={() => open(item.id, item)}>Abrir atividade</button></div>
+  </article>;
+});
+
+const WeeklyGoal = memo(function WeeklyGoal({ list, target, setTarget }: Pick<DashboardHomeProps, "list" | "target" | "setTarget">) {
   const today = new Date().setHours(0, 0, 0, 0);
   const { total, done, goal } = useMemo(
     () => weekly(list.activities, new Date(today), Number(target)),
     [list.activities, today, target],
   );
   return <section>
-    <h2>Esta semana</h2>
+    <h2>Metas da semana</h2>
     {list.loading ? <p>Consultando atividades…</p> : list.error ?
       <button className="action" onClick={list.loadActivities}>Tentar carregar a semana novamente</button> :
       !total ? <p>Semana livre de entregas. Aproveite para descansar ou revisar no seu ritmo.</p> : <>
@@ -182,4 +239,4 @@ function WeeklyGoal({ list, target, setTarget }: Pick<DashboardHomeProps, "list"
         <p className="mt-2 text-grafite">{done >= goal ? "Meta alcançada. Aproveite seu ritmo!" : "Ajuste a meta ao tempo que você tem."}</p>
       </>}
   </section>;
-}
+});

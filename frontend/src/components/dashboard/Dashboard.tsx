@@ -114,7 +114,7 @@ export default function Dashboard() {
 
   const viewMap: Record<ViewType, React.ReactNode> = {
     home: (
-      <DashboardHome target={target} setTarget={setTarget} list={list} search={search}
+      <DashboardHome riskError={riskError} target={target} setTarget={setTarget} list={list} search={search}
         onNavigate={handleNavigate}
         openChat={openChat}
         openActivity={openActivityModal}
@@ -152,7 +152,7 @@ export default function Dashboard() {
         >
           <div className={currentView === "chat" ? "h-full" : "mx-auto w-full max-w-[1440px] p-4 sm:p-8"}>
             <div key={currentView} className={currentView === "chat" ? "h-full" : currentView !== "cursos" ? "" : "view-enter"}>
-              {riskError && ["home", "atividades"].includes(currentView) && <p role="status">Riscos indisponíveis. {riskError}</p>}
+              {riskError && currentView === "atividades" && <p role="status">Riscos indisponíveis. {riskError}</p>}
               <Risks.Provider value={risks}>{viewMap[currentView]}</Risks.Provider>
             </div>
           </div>
