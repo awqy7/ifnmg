@@ -8,7 +8,6 @@ import dynamic from "next/dynamic";
 import Sidebar from "@/components/layout/Sidebar";
 import TopBar from "@/components/layout/TopBar";
 import DashboardHome from "@/components/dashboard/DashboardHome";
-import ActivityModal from "@/components/activities/ActivityModal";
 import NotificationSocket from "@/components/NotificationSocket";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import { Activity } from "@/lib/activity-order";
@@ -18,6 +17,7 @@ const LazyLoading = () => (
     <p role="status">Carregando…</p>
   </div>
 );
+const ActivityModal = dynamic(() => import("@/components/activities/ActivityModal"), { loading: LazyLoading });
 const ActivitiesView = dynamic(() => import("@/components/activities/ActivitiesView"), { loading: LazyLoading });
 const CoursesView = dynamic(() => import("@/components/courses/CoursesView"), { loading: LazyLoading });
 const ChatView = dynamic(() => import("@/components/chat/ChatView"), { loading: LazyLoading });
@@ -159,13 +159,15 @@ export default function Dashboard() {
         </main>
       </div>
 
-      <ActivityModal
-        key={selectedActivityId}
-        preview={preview}
-        activityId={selectedActivityId}
-        onClose={() => setSelectedActivityId(null)}
-        openChatWithContext={openChat}
-      />
+      {selectedActivityId && (
+        <ActivityModal
+          key={selectedActivityId}
+          preview={preview}
+          activityId={selectedActivityId}
+          onClose={() => setSelectedActivityId(null)}
+          openChatWithContext={openChat}
+        />
+      )}
 
       <NotificationSocket />
 

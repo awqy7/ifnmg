@@ -21,9 +21,13 @@ export function Badge({ status }: { status: string }) {
   return <span className={`badge rounded-selo ${color}`}><Icon size={16} aria-hidden />{statusLabel(status)}</span>;
 }
 
+const longDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short" });
+const shortTime = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short" });
+const shortMonth = new Intl.DateTimeFormat("pt-BR", { month: "short" });
+
 export function fullDate(value: string | null) {
   const time = deadline(value);
-  return Number.isFinite(time) ? new Date(time).toLocaleString("pt-BR", { dateStyle: "long", timeStyle: "short" })
+  return Number.isFinite(time) ? longDate.format(time)
     : value ? "Data indisponível (" + value + ")" : "Sem prazo";
 }
 
@@ -42,8 +46,8 @@ export const ActivityRow = memo(function ActivityRow({ item, focus, open }: {
       <span className="deadline">
         {Number.isFinite(date.getTime()) ? <>
           {date.toDateString() === new Date().toDateString() && <span>Hoje</span>}
-          <strong>{date.toLocaleTimeString("pt-BR", { timeStyle: "short" })}</strong>
-          <span>{date.getDate()} {date.toLocaleString("pt-BR", { month: "short" }).replace(".", "")}</span>
+          <strong>{shortTime.format(date)}</strong>
+          <span>{date.getDate()} {shortMonth.format(date).replace(".", "")}</span>
           {date.getFullYear() !== new Date().getFullYear() && <span>{date.getFullYear()}</span>}
         </> : absolute}
       </span>

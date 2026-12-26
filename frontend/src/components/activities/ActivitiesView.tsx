@@ -75,8 +75,8 @@ export default function ActivitiesView({ openActivity, list, focusSearch }: Acti
     }
   };
 
-  const courses = Array.from(new Set(activities.map(a => a.course_name).filter(Boolean)))
-    .sort((a,b) => a.localeCompare(b, "pt-BR"));
+  const courses = useMemo(() => Array.from(new Set(activities.map(a => a.course_name).filter(Boolean)))
+    .sort((a, b) => a.localeCompare(b, "pt-BR")), [activities]);
   const rows = useMemo(() => filterActivities(activities, query, course, filter),
     [activities, query, course, filter]);
   const input = useRef<HTMLInputElement>(null);

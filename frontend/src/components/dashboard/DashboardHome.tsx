@@ -1,7 +1,7 @@
 "use client";
 
 import WeekPlan from "./WeekPlan";
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { ViewType } from "./Dashboard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSync } from "@/contexts/SyncContext";
@@ -159,7 +159,11 @@ export default function DashboardHome({ onNavigate, openChat, openActivity, list
 }
 
 function WeeklyGoal({ list, target, setTarget }: Pick<DashboardHomeProps, "list" | "target" | "setTarget">) {
-  const { total, done, goal } = weekly(list.activities, new Date(), Number(target));
+  const today = new Date().setHours(0, 0, 0, 0);
+  const { total, done, goal } = useMemo(
+    () => weekly(list.activities, new Date(today), Number(target)),
+    [list.activities, today, target],
+  );
   return <section>
     <h2>Esta semana</h2>
     {list.loading ? <p>Consultando atividades…</p> : list.error ?
