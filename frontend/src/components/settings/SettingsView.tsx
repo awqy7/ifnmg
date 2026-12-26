@@ -1,5 +1,6 @@
 "use client";
 
+import { PushSettings } from "@/components/Push";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { authApi, moodleApi, chatApi, notificationsApi } from "@/lib/api";
@@ -33,7 +34,6 @@ export default function SettingsView() {
   const offline = useOffline();
   const [theme,setTheme] = useState("system");
   const [sync,setSync] = useState("");
-  const [permission,setPermission] = useState("");
   const [origin,setOrigin] = useState("");
   const [prefs,setPrefs] = useState<Record<string,boolean|string>>();
   const [state,setState] = useState("");
@@ -41,7 +41,6 @@ export default function SettingsView() {
 
   useEffect(()=>{
     setOrigin(location.origin);
-    setPermission("Notification" in window ? Notification.permission : "unsupported");
     setTheme(document.documentElement.dataset.theme || user?.theme || "system");
     if(user?.ai_provider) setSelectedProvider(user.ai_provider);
   },[user?.theme,user?.ai_provider]);
@@ -134,19 +133,7 @@ export default function SettingsView() {
       {sync.includes("Falha") && <button className="action" disabled={offline} onClick={()=>changeTheme(theme)}>Tentar sincronizar</button>}
     </section>
     <section>
-      <h2>Lembretes neste navegador</h2>
-      <p>Os lembretes avisam quando uma entrega se aproxima. Você pode continuar consultando Avisos sem dar permissão ao navegador.</p>
-      {permission==="granted" ? <p role="status">Permissão concedida neste navegador.</p>
-        : permission==="unsupported" ? <p>Este navegador não oferece notificações.</p>
-        : permission==="denied" ? <p role="status">Permissão bloqueada. Para retomar, permita notificações nas configurações do site e recarregue a página.</p>
-        : permission && <div className="mt-3 flex flex-wrap gap-4">
-          <button className={permission==="later"?"action":"primary"} onClick={async()=>{
-            try {setPermission(await Notification.requestPermission());}
-            catch {setPermission("failed");}
-          }}>{permission==="later"?"Retomar pedido de permissão":"Permitir notificações"}</button>
-          {permission!=="later" && <button className="action" onClick={()=>setPermission("later")}>Agora não</button>}
-          {permission==="failed" && <p role="alert">Falha ao solicitar permissão. Tente novamente.</p>}
-        </div>}
+      <PushSettings />
     </section>
     <section>
       <h2>Avisos da conta</h2>

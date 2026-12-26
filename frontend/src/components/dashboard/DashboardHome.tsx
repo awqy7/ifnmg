@@ -1,5 +1,6 @@
 "use client";
 
+import { PushCard } from "@/components/Push";
 import WeekPlan from "./WeekPlan";
 import { memo, useContext, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { ViewType } from "./Dashboard";
@@ -149,6 +150,7 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
       <div hidden={!seen}>
       <button className="action mt-2 gap-2" onClick={() => onNavigate("atividades")}>Ver atividades <ArrowRight size={18} /></button>
       <button className="action ml-2" onClick={search}>Buscar atividades (Ctrl/⌘ K)</button>
+      {ready && seen && !offline && <PushCard />}
       <details className="mt-5 border-t border-linha">
       <summary className="cursor-pointer py-4 font-semibold text-campus">Ver mais · Semana, metas, resumo e tutor</summary>
       {riskError && <p role="status">Riscos indisponíveis. {riskError}</p>}

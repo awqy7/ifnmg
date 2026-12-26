@@ -1,5 +1,6 @@
 "use client";
 
+import { PushProvider } from "@/components/Push";
 import { useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import Dashboard from "@/components/dashboard/Dashboard";
@@ -19,5 +20,5 @@ export default function Home() {
 
   if (loading) return <p role="status" className="grid min-h-dvh place-items-center">Verificando sessão…</p>;
   if (!user) return <LoginPage />;
-  return <Dashboard />;
+  return <PushProvider key={user.id} id={String(user.id)}><Dashboard /></PushProvider>;
 }
