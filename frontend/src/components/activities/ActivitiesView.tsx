@@ -1,26 +1,29 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { CheckCircle2, RotateCcw } from "lucide-react";
-import { Activity as ActivityItem, statuses, sortActivities } from "@/lib/activity-order";
+import { Activity as ActivityItem, statuses } from "@/lib/activity-order";
 import { ActivityRow, statusLabel } from "./ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
 import { activitiesApi, api, saveDownloadedFile } from "@/lib/api";
 import ManualCompletionDialog, { ManualCompletionReason } from "./ManualCompletionDialog";
 
+import type { useActivities } from "@/hooks/use-activities";
+import { filterActivities } from "@/lib/daily";
+import { ActivityJournal } from "./Journal";
+
 interface ActivitiesViewProps {
+  list: ReturnType<typeof useActivities>;
+  focusSearch: boolean;
   openActivity: (activityId: string, item: ActivityItem) => void;
 }
 
-export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
-  const [activities, setActivities] = useState<ActivityItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export default function ActivitiesView({ openActivity, list, focusSearch }: ActivitiesViewProps) {
+  const { activities, loading, error, received, loadActivities, updateActivity } = list;
   const [selectedForCompletion, setSelectedForCompletion] = useState<ActivityItem | null>(null);
   const [updating, setUpdating] = useState(false);
   const [filter, setFilter] = useState<string>("all");
   const offline = useOffline();
-  const [received, setReceived] = useState("");
   const [course, setCourse] = useState("");
   const [query, setQuery] = useState("");
 
@@ -40,38 +43,7 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
     }
   }
 
-  const request = useRef(0);
   const [confirmationError, setConfirmationError] = useState("");
-
-  const loadActivities = async () => {
-    const token = ++request.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const acts = await activitiesApi.list();
-      if (token !== request.current) return;
-      setActivities(sortActivities<ActivityItem>(acts));
-      setReceived(new Date().toLocaleString("pt-BR"));
-    } catch (err) {
-      if (token !== request.current) return;
-      setError(err instanceof Error ? err.message : "Não foi possível carregar as atividades.");
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    loadActivities();
-    const invalidate = () => { request.current++; };
-    const refresh = () => loadActivities();
-    window.addEventListener("activity-status-changed", refresh);
-    window.addEventListener("data-refresh", refresh);
-    return () => {
-      invalidate();
-      window.removeEventListener("activity-status-changed", refresh);
-      window.removeEventListener("data-refresh", refresh);
-    };
-  }, []);
-
   const handleToggleStatus = (e: React.MouseEvent, activity: ActivityItem) => {
     e.stopPropagation();
     if (activity.status === "submitted") return;
@@ -94,13 +66,7 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
         reason,
         note
       );
-      request.current++;
-      setLoading(false);
-      setActivities((prev) =>
-        sortActivities(prev.map((activity) =>
-          activity.id === selectedForCompletion.id ? { ...activity, ...result } : activity
-        ))
-      );
+      updateActivity(selectedForCompletion.id, result);
       setSelectedForCompletion(null);
     } catch (err) {
       setConfirmationError(err instanceof Error ? err.message : "Não foi possível atualizar a atividade.");
@@ -111,13 +77,21 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
 
   const courses = Array.from(new Set(activities.map(a => a.course_name).filter(Boolean)))
     .sort((a,b) => a.localeCompare(b, "pt-BR"));
-  const search = query.trim().toLocaleLowerCase("pt-BR");
-  const rows = activities.filter(a =>
-    (!course || a.course_name === course) &&
-    (filter === "all" || a.status === filter ||
-      (filter === "done" && ["submitted", "manual_completed"].includes(a.status))) &&
-    [a.title, a.course_name, a.type].some(value => value?.toLocaleLowerCase("pt-BR").includes(search))
-  );
+  const rows = useMemo(() => filterActivities(activities, query, course, filter),
+    [activities, query, course, filter]);
+  const input = useRef<HTMLInputElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (focusSearch) input.current?.focus();
+    return () => window.clearTimeout(timer.current);
+  }, [focusSearch]);
+
+  function clearSearch() {
+    window.clearTimeout(timer.current);
+    if (input.current) input.current.value = "";
+    setQuery("");
+    input.current?.focus();
+  }
 
   return (
     <div className="journal">
@@ -141,15 +115,20 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
             <option value="done">Entregues e concluídas</option>
           </select>
         </label>
-        <label>Buscar
-          <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Título, disciplina ou tipo" />
-        </label>
+        <div><label htmlFor="activity-search">Buscar</label> <button className="text-campus underline" onClick={clearSearch}>Limpar busca</button>
+          <input id="activity-search" ref={input} type="search" placeholder="Título, disciplina, descrição ou tipo"
+            onChange={e => {
+              const value = e.currentTarget.value;
+              window.clearTimeout(timer.current);
+              timer.current = window.setTimeout(() => setQuery(value), 200);
+            }} />
+        </div>
       </div>
       <div className="my-3 flex flex-wrap items-center justify-between gap-2">
-        <p role="status" className="text-grafite">{loading ? "Carregando atividades…" :
+        <p role="status" aria-live="polite" className="text-grafite">{loading ? "Carregando atividades…" :
           received && (rows.length === 1 ? "1 atividade" : rows.length + " atividades")}</p>
         {(course || query || filter !== "all") &&
-          <button className="action" onClick={() => { setQuery(""); setCourse(""); setFilter("all"); }}>Limpar filtros</button>}
+          <button className="action" onClick={() => { clearSearch(); setCourse(""); setFilter("all"); }}>Limpar filtros</button>}
       </div>
       {(offline || error) && <p role="alert">
         {offline ? "Sem conexão." : error} {received && "Consulta de " + received + ". "}
@@ -161,6 +140,7 @@ export default function ActivitiesView({ openActivity }: ActivitiesViewProps) {
         {rows.map(item => (
           <li key={item.id} className="flex items-center border-t border-linha">
             <ActivityRow item={item} open={openActivity} />
+            <ActivityJournal id={item.id} compact />
             {item.status !== "submitted" &&
               <button className="grid place-items-center text-campus"
                 title={item.status === "manual_completed" ? "Desfazer conclusão" : "Marcar como concluída"}

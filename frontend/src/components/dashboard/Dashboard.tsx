@@ -1,5 +1,6 @@
 "use client";
 
+import { useActivities } from "@/hooks/use-activities";
 import { coach, type Risk } from "@/lib/coach";
 import { Risks } from "../activities/RiskBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -55,7 +56,11 @@ export default function Dashboard() {
     };
   }, []);
 
-  const handleNavigate = (view: ViewType) => {
+  const list = useActivities();
+  const [target, setTarget] = useState("");
+  const [focusSearch, setFocusSearch] = useState(false);
+  const handleNavigate = useCallback((view: ViewType) => {
+    setFocusSearch(false);
     if (view === "chat") {
       setChatInitialPrompt(undefined);
       setChatInitialCourseId(undefined);
@@ -64,7 +69,25 @@ export default function Dashboard() {
     window.history.pushState(null, "", view === "home" ? window.location.pathname : `#${view}`);
     setMobileMenuOpen(false);
     mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
-  };
+  }, []);
+
+  const search = useCallback(() => {
+    const input = document.getElementById("activity-search");
+    if (input) return input.focus();
+    handleNavigate("atividades");
+    setFocusSearch(true);
+  }, [handleNavigate]);
+
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k" ||
+          document.querySelector('[role="dialog"], dialog[open]')) return;
+      e.preventDefault();
+      search();
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [search]);
 
   const openChat = (courseId?: string, prompt?: string) => {
     setChatInitialCourseId(courseId);
@@ -91,13 +114,13 @@ export default function Dashboard() {
 
   const viewMap: Record<ViewType, React.ReactNode> = {
     home: (
-      <DashboardHome
+      <DashboardHome target={target} setTarget={setTarget} list={list} search={search}
         onNavigate={handleNavigate}
         openChat={openChat}
         openActivity={openActivityModal}
       />
     ),
-    atividades: <ActivitiesView openActivity={openActivityModal} />,
+    atividades: <ActivitiesView list={list} focusSearch={focusSearch} openActivity={openActivityModal} />,
     cursos: <CoursesView openChat={openChat} />,
     chat: <ChatView initialPrompt={chatInitialPrompt} initialCourseId={chatInitialCourseId} />,
     estudo: <StudyToolsView />,

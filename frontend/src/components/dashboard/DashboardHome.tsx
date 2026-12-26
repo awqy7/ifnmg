@@ -12,13 +12,20 @@ import { ArrowRight } from "lucide-react";
 import { briefingApi, dashboardApi } from "@/lib/api";
 import Markdown from "@/components/Markdown";
 
+import type { useActivities } from "@/hooks/use-activities";
+import { weekly } from "@/lib/daily";
+
 interface DashboardHomeProps {
+  list: ReturnType<typeof useActivities>;
+  target: string;
+  setTarget: (value: string) => void;
+  search: () => void;
   onNavigate: (view: ViewType) => void;
   openChat: (courseId?: string) => void;
   openActivity: (activityId: string, item?: Activity) => void;
 }
 
-export default function DashboardHome({ onNavigate, openChat, openActivity }: DashboardHomeProps) {
+export default function DashboardHome({ onNavigate, openChat, openActivity, list, search, target, setTarget }: DashboardHomeProps) {
   const { user } = useAuth();
   const { syncing } = useSync();
   const [briefing, setBriefing] = useState<any | null>(null);
@@ -105,6 +112,8 @@ export default function DashboardHome({ onNavigate, openChat, openActivity }: Da
       {focus ? <ActivityRow item={focus} focus open={openActivity} /> :
         received && <p>Nenhuma atividade em aberto com prazo válido.</p>}
       <button className="action mt-2 gap-2" onClick={() => onNavigate("atividades")}>Ver atividades <ArrowRight size={18} /></button>
+      <button className="action ml-2" onClick={search}>Buscar atividades (Ctrl/⌘ K)</button>
+      <WeeklyGoal target={target} setTarget={setTarget} list={list} />
       <WeekPlan open={openActivity} />
       {received && <>
         <section>
@@ -147,4 +156,26 @@ export default function DashboardHome({ onNavigate, openChat, openActivity }: Da
       </>}
     </div>
   );
+}
+
+function WeeklyGoal({ list, target, setTarget }: Pick<DashboardHomeProps, "list" | "target" | "setTarget">) {
+  const { total, done, goal } = weekly(list.activities, new Date(), Number(target));
+  return <section>
+    <h2>Esta semana</h2>
+    {list.loading ? <p>Consultando atividades…</p> : list.error ?
+      <button className="action" onClick={list.loadActivities}>Tentar carregar a semana novamente</button> :
+      !total ? <p>Semana livre de entregas. Aproveite para descansar ou revisar no seu ritmo.</p> : <>
+        <p role="status">{done} de {total} atividades da semana concluídas</p>
+        <progress aria-label="Progresso da meta semanal" className="my-3 block h-3 w-full accent-campus"
+          value={Math.min(done, goal)} max={goal} />
+        <label>Minha meta
+          <select value={goal === total ? "" : target} onChange={e => setTarget(e.target.value)}>
+            <option value="">Todas as atividades</option>
+            {Array.from({ length: total - 1 }, (_, i) =>
+              <option key={i} value={i + 1}>{i + 1}</option>)}
+          </select>
+        </label>
+        <p className="mt-2 text-grafite">{done >= goal ? "Meta alcançada. Aproveite seu ritmo!" : "Ajuste a meta ao tempo que você tem."}</p>
+      </>}
+  </section>;
 }

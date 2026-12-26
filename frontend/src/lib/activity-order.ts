@@ -7,6 +7,7 @@ export interface Activity {
   status: string;
   due_date: string | null;
   type?: string;
+  description?: string | null;
   is_group_activity?: boolean;
 }
 

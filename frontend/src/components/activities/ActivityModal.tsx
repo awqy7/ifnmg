@@ -1,5 +1,6 @@
 "use client";
 
+import { ActivityJournal } from "./Journal";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Glass } from "glisse";
 import {
@@ -256,6 +257,7 @@ export default function ActivityModal({
                 </div>
               )}
 
+              <ActivityJournal id={activityId} />
               <ContractPanel id={activityId} />
               {/* Enunciado e Instruções */}
               <section className="space-y-2">
