@@ -213,6 +213,7 @@ from app.routers.auth import router as auth_router
 from app.routers.moodle import router as moodle_router
 from app.routers.courses import router as courses_router
 from app.routers.activities import router as activities_router
+from app.routers.coach import router as coach_router
 from app.routers.briefing import router as briefing_router
 from app.routers.chat import router as chat_router
 from app.routers.notifications import notifications_router
@@ -224,6 +225,7 @@ app.include_router(auth_router)
 app.include_router(moodle_router)
 app.include_router(courses_router)
 app.include_router(activities_router)
+app.include_router(coach_router)
 app.include_router(briefing_router)
 app.include_router(chat_router)
 app.include_router(notifications_router)

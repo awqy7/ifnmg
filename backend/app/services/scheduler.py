@@ -249,6 +249,7 @@ async def _upsert_activity(
         # UPDATE: mantém dados sempre atualizados com o Moodle
         activity.title = act_data["title"] or activity.title
         activity.activity_type = act_data.get("type") or activity.activity_type
+        previous_description = activity.description
         if "description" in act_data:
             activity.description = act_data.get("description") or ""
         if "due_date" in act_data and activity.due_date != due_date:
@@ -264,6 +265,8 @@ async def _upsert_activity(
         }
         raw_data.update(act_data)
         raw_data.update(preserved_content)
+        if previous_description != activity.description:
+            raw_data.pop("contract", None)
         activity.raw_data = raw_data
         activity.moodle_status = moodle_status
         activity.moodle_submission_at = (
