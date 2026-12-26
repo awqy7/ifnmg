@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Body, Response, Query, Path as ApiPath, File, Form, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import case, func
 
 from app.database import get_db
 from app.models import User, Activity, Course
@@ -279,7 +279,13 @@ async def list_activities(
     if course_id:
         query = query.filter(Activity.course_id == course_id)
 
-    results = query.order_by(Activity.due_date.asc().nullslast()).limit(limit).all()
+    priority = case(
+        {"late": 0, "pending": 1, "submitted": 2, "manual_completed": 3, "closed": 4},
+        value=Activity.status, else_=5,
+    )
+    results = query.order_by(
+        priority, Activity.due_date.asc().nullslast(), func.lower(Activity.title), Activity.id
+    ).limit(limit).all()
 
     return [
         {

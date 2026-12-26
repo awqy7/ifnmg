@@ -251,8 +251,9 @@ async def _upsert_activity(
         activity.activity_type = act_data.get("type") or activity.activity_type
         if "description" in act_data:
             activity.description = act_data.get("description") or ""
-        if "due_date" in act_data:
+        if "due_date" in act_data and activity.due_date != due_date:
             activity.due_date = due_date
+            activity.notified_thresholds = {}
         if "url" in act_data:
             activity.url = act_data.get("url") or ""
         raw_data = dict(activity.raw_data or {})
@@ -858,29 +859,31 @@ async def check_deadlines(db: Session, user_id: str, user):
 
     for act in activities:
         sent = dict(act.notified_thresholds or {})
-        for key, delta, label in thresholds:
-            if sent.get(key):
-                continue
-            notify_time = act.due_date - delta
-            if now >= notify_time and act.due_date > now:
-                settings_key = f"deadline_{key}"
-                if not settings_map.get(settings_key, True):
-                    sent[key] = "skipped"
-                    continue
-                try:
-                    await notification_service.send_notification(
-                        db=db,
-                        user_id=user_id,
-                        title=f"Prazo em {label}: {act.title}",
-                        message=f"A atividade vence em {label}.",
-                        notif_type="deadline",
-                        related_id=act.id,
-                        related_url=act.url,
-                        user=user,
-                    )
+        remaining = act.due_date - now
+        applicable = [t for t in thresholds if timedelta(0) < remaining <= t[1]]
+        if not applicable:
+            continue
+        for old_key, _, _ in applicable[:-1]:
+            sent.setdefault(old_key, "skipped")
+        key, _, label = applicable[-1]
+        if not settings_map.get(f"deadline_{key}", True):
+            sent.setdefault(key, "skipped")
+        elif not sent.get(key):
+            try:
+                delivered = await notification_service.send_notification(
+                    db=db,
+                    user_id=user_id,
+                    title=f"Prazo em {label}: {act.title}",
+                    message=f"Faltam até {label}. Vencimento: {act.due_date.isoformat()} UTC.",
+                    notif_type="deadline",
+                    related_id=act.id,
+                    related_url=act.url,
+                    user=user,
+                )
+                if delivered:
                     sent[key] = True
-                except Exception as e:
-                    logger.warning(f"Notif prazo {key} {act.title}: {e}")
+            except Exception as e:
+                logger.warning(f"Notif prazo {key} {act.title}: {e}")
         act.notified_thresholds = sent
 
     db.commit()

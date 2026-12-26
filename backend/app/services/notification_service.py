@@ -36,7 +36,7 @@ class NotificationService:
         related_id: Optional[str] = None,
         related_url: Optional[str] = None,
         user=None,
-    ):
+    ) -> bool:
         """Cria notificação no banco e envia via push/telegram."""
         from app.models import Notification
         from app.config import settings
@@ -44,14 +44,17 @@ class NotificationService:
         # ── Deduplicação: evita notificações repetidas a cada sync ──
         if related_id:
             cutoff = utc_now_naive() - timedelta(hours=24)
-            exists = db.query(Notification).filter(
+            recent = db.query(Notification).filter(
                 Notification.user_id == user_id,
                 Notification.notification_type == notif_type,
                 Notification.related_id == related_id,
                 Notification.created_at >= cutoff,
-            ).first()
-            if exists:
-                return  # Já notificado recentemente
+            )
+            if notif_type == "deadline":
+                # A mensagem identifica a janela e o vencimento, sem alterar related_id.
+                recent = recent.filter(Notification.message == message)
+            if recent.first():
+                return False
 
         notif = Notification(
             user_id=user_id,
@@ -100,6 +103,8 @@ class NotificationService:
             "type": notif_type,
             "related_url": related_url,
         })
+
+        return True
 
     async def _send_web_push(self, subscription: dict, title: str, body: str, url: Optional[str] = None):
         """Envia notificação via Web Push API."""
