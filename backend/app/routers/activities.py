@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import case, func
 
+from app.services.calendar_export import calendar_export
 from app.database import get_db
 from app.models import User, Activity, Course
 from app.routers.auth import get_current_user
@@ -255,6 +256,21 @@ def _pdf_filename(title: str) -> str:
     """Cria nome de download seguro para o cabeçalho HTTP e sistemas de arquivo."""
     slug = re.sub(r"[^A-Za-z0-9._-]+", "_", title).strip("._")[:60]
     return f"resposta_{slug or 'atividade'}.pdf"
+
+
+@router.get("/export.ics", response_class=Response)
+def export_deadlines(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.query(Activity, Course.name).join(Course, Activity.course_id == Course.id).filter(
+        Activity.user_id == current_user.id,
+        Activity.removed_at.is_(None),
+        Activity.due_date.isnot(None),
+        Activity.status.in_(("pending", "late")),
+        Course.is_active.is_(True),
+    ).order_by(Activity.due_date, Activity.id)
+    return Response(calendar_export(rows), media_type="text/calendar", headers={
+        "Content-Disposition": 'attachment; filename="prazos-ifnmg.ics"',
+        "Cache-Control": "private, no-store",
+    })
 
 
 @router.get("")
