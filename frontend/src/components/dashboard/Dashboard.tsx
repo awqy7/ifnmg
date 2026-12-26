@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { coach, type Risk } from "@/lib/coach";
+import { Risks } from "../activities/RiskBadge";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Sidebar from "@/components/layout/Sidebar";
 import TopBar from "@/components/layout/TopBar";
@@ -73,10 +75,19 @@ export default function Dashboard() {
   };
 
   const [preview, setPreview] = useState<Activity>();
-  const openActivityModal = (activityId: string, item?: Activity) => {
+  const openActivityModal = useCallback((activityId: string, item?: Activity) => {
     setPreview(item);
     setSelectedActivityId(activityId);
-  };
+  }, []);
+
+  const [risks, setRisks] = useState(new Map<string, Risk>());
+  const [riskError, setRiskError] = useState("");
+  useEffect(() => {
+    let active = true;
+    coach.risks().then(data => { if (active) setRisks(data); })
+      .catch(error => { if (active) setRiskError(error.message); });
+    return () => { active = false; };
+  }, []);
 
   const viewMap: Record<ViewType, React.ReactNode> = {
     home: (
@@ -118,7 +129,8 @@ export default function Dashboard() {
         >
           <div className={currentView === "chat" ? "h-full" : "mx-auto w-full max-w-[1440px] p-4 sm:p-8"}>
             <div key={currentView} className={currentView === "chat" ? "h-full" : currentView !== "cursos" ? "" : "view-enter"}>
-              {viewMap[currentView]}
+              {riskError && ["home", "atividades"].includes(currentView) && <p role="status">Riscos indisponíveis. {riskError}</p>}
+              <Risks.Provider value={risks}>{viewMap[currentView]}</Risks.Provider>
             </div>
           </div>
         </main>

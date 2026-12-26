@@ -26,6 +26,7 @@ import SubmissionDialog from "./SubmissionDialog";
 import { Button } from "@/components/ui/button";
 
 import { Activity } from "@/lib/activity-order";
+import ContractPanel from "./ContractPanel";
 import { Badge, fullDate } from "./ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
 
@@ -255,6 +256,7 @@ export default function ActivityModal({
                 </div>
               )}
 
+              <ContractPanel id={activityId} />
               {/* Enunciado e Instruções */}
               <section className="space-y-2">
                 <div className="flex items-center gap-1.5 text-base font-bold  text-grafite">

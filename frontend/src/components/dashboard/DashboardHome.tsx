@@ -1,5 +1,6 @@
 "use client";
 
+import WeekPlan from "./WeekPlan";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { ViewType } from "./Dashboard";
 import { useAuth } from "@/contexts/AuthContext";
@@ -104,6 +105,7 @@ export default function DashboardHome({ onNavigate, openChat, openActivity }: Da
       {focus ? <ActivityRow item={focus} focus open={openActivity} /> :
         received && <p>Nenhuma atividade em aberto com prazo válido.</p>}
       <button className="action mt-2 gap-2" onClick={() => onNavigate("atividades")}>Ver atividades <ArrowRight size={18} /></button>
+      <WeekPlan open={openActivity} />
       {received && <>
         <section>
           <h2>Resumo do dia</h2>
