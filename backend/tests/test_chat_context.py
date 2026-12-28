@@ -12,6 +12,7 @@ from app.routers.chat import _build_system_context
 class ChatContextTests(unittest.TestCase):
     def setUp(self):
         engine = create_engine("sqlite:///:memory:")
+        self.addCleanup(engine.dispose)
         Base.metadata.create_all(engine)
         self.db = sessionmaker(bind=engine)()
         self.user = User(id="u1", name="Aluno", email="a@test", hashed_password="x")

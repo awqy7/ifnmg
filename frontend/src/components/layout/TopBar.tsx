@@ -187,7 +187,7 @@ export default function TopBar({
             aria-expanded={showNotifications} aria-controls="notifications-panel">
             <Bell size={18} /><span className="sr-only sm:not-sr-only">Avisos</span>
             {!countError && unreadCount > 0 && <span className="font-mono tabular-nums rounded-selo bg-campus px-1 text-sobre-campus">{unreadCount}</span>}
-            <span className="sr-only">{countError ? "contador indisponível" : unreadCount ? "não lidos" : "0 não lidos"}</span>
+            <span className="sr-only">{countError ? "contador indisponível" : unreadCount === 1 ? "não lido" : unreadCount ? "não lidos" : "0 não lidos"}</span>
           </button>
               {showNotifications && (
             <section id="notifications-panel" aria-label="Avisos"

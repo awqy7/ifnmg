@@ -25,6 +25,7 @@ class ActivityStatusTests(unittest.TestCase):
 
     def test_sync_promotes_manual_to_official_and_clears_removed_deadline(self):
         engine = create_engine("sqlite:///:memory:")
+        self.addCleanup(engine.dispose)
         Base.metadata.create_all(engine)
         Session = sessionmaker(bind=engine)
         db = Session()

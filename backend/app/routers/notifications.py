@@ -133,10 +133,11 @@ class NotificationSettingsBody(BaseModel):
             return value
         from datetime import datetime
         try:
-            datetime.strptime(value, "%H:%M")
+            parsed = datetime.strptime(value, "%H:%M")
         except ValueError as exc:
             raise ValueError("Horário deve usar HH:MM") from exc
-        return value
+        # A janela de silêncio compara horários como texto em HH:MM.
+        return parsed.strftime("%H:%M")
 
 
 @notifications_router.get("/settings")
@@ -151,7 +152,8 @@ async def update_notification_settings(
     db: Session = Depends(get_db),
 ):
     """Atualiza preferências de notificação."""
-    current_settings = current_user.notification_settings or {}
+    # Substitua o JSON para que o SQLAlchemy detecte a alteração no commit.
+    current_settings = dict(current_user.notification_settings or {})
     current_settings.update(data.model_dump(exclude_none=True))
     current_user.notification_settings = current_settings
     db.commit()

@@ -16,6 +16,7 @@ from app.services.scheduler import get_sync_status, mark_sync_queued
 class DashboardSnapshotTests(unittest.TestCase):
     def setUp(self):
         engine = create_engine("sqlite:///:memory:")
+        self.addCleanup(engine.dispose)
         Base.metadata.create_all(engine)
         self.db = sessionmaker(bind=engine)()
         self.user = User(id="u-dashboard", name="Maria Teste", email="maria@test", hashed_password="x")

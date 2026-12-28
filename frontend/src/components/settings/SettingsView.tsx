@@ -13,6 +13,8 @@ const themes = [
   { id: "dark", name: "Escuro", icon: Moon },
 ];
 
+const quietDefaults = { quiet_start: "22:00", quiet_end: "07:00" } as const;
+
 const reminders = {
   new_activity:"Novas atividades", daily_briefing:"Resumo diário",
   deadline_7d:"7 dias antes", deadline_3d:"3 dias antes",
@@ -89,8 +91,14 @@ export default function SettingsView() {
     if(!prefs) return;
     setState("Salvando…");
     try {
-      const fields = Object.entries(prefs).filter(([key])=>key in reminders || ["quiet_start","quiet_end"].includes(key));
-      await notificationsApi.updateSettings(Object.fromEntries(fields));
+      const fields = Object.entries(prefs).filter(([key])=>Object.hasOwn(reminders, key));
+      const settings = {
+        ...Object.fromEntries(fields),
+        quiet_start: prefs.quiet_start || quietDefaults.quiet_start,
+        quiet_end: prefs.quiet_end || quietDefaults.quiet_end,
+      };
+      await notificationsApi.updateSettings(settings);
+      setPrefs({...prefs, ...settings});
       setState("Preferências salvas.");
     } catch {setState("Falha ao salvar. Revise as opções e tente novamente.");}
   }
@@ -155,15 +163,19 @@ export default function SettingsView() {
               setPrefs({...prefs,[key]:e.target.checked}); setState("Alterações por salvar.");
             }}/> : <span>Indisponível</span>}
           </label>)}
-        <p>Silenciar avisos no horário do servidor</p>
+        <p>Silenciar avisos no horário de Brasília</p>
+        <p className="text-sm text-grafite">Campos vazios voltam ao padrão das 22h às 7h. Para receber avisos a qualquer hora, use o mesmo horário nos dois campos.</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          {["quiet_start","quiet_end"].map((key,i)=><div key={key}>
+          {(["quiet_start","quiet_end"] as const).map((key,i)=><div key={key}>
             <label>{i?"Fim":"Início"}
               <input type="time" value={String(prefs[key] || "")} onChange={e=>{
                 setPrefs({...prefs,[key]:e.target.value});setState("Alterações por salvar.");
               }}/>
             </label>
-            <button className="action" onClick={()=>{setPrefs({...prefs,[key]:""});setState("Alterações por salvar.");}}>Limpar {i?"fim":"início"}</button>
+            <button className="action" type="button" onClick={()=>{
+              setPrefs({...prefs,[key]:quietDefaults[key]});
+              setState("Alterações por salvar.");
+            }}>Restaurar {i?"fim":"início"} ({quietDefaults[key]})</button>
           </div>)}
         </div>
         <button className="primary" disabled={offline} onClick={savePreferences}>Salvar preferências</button>

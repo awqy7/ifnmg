@@ -83,6 +83,7 @@ class SecurityAndSyncTests(unittest.TestCase):
 
     def test_ai_quota_is_shared_and_durable(self):
         engine = create_engine("sqlite:///:memory:")
+        self.addCleanup(engine.dispose)
         Base.metadata.create_all(engine)
         db = sessionmaker(bind=engine)()
         db.add(User(id="quota-user", name="Aluno", email="quota@test", hashed_password="x"))
@@ -105,7 +106,9 @@ class SecurityAndSyncTests(unittest.TestCase):
         self.assertEqual(utc_iso(datetime(2026, 9, 2, 10, 0)), "2026-09-02T10:00:00Z")
 
     def test_local_sync_lock_prevents_overlap(self):
-        db = sessionmaker(bind=create_engine("sqlite:///:memory:"))()
+        engine = create_engine("sqlite:///:memory:")
+        self.addCleanup(engine.dispose)
+        db = sessionmaker(bind=engine)()
         first = _acquire_distributed_lock(db, "lock-test-user")
         try:
             self.assertTrue(first)
