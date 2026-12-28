@@ -1,7 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/fredoka";
-import "@fontsource-variable/nunito-sans";
-import "glisse/styles.css";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { SyncProvider } from "@/contexts/SyncContext";
@@ -10,7 +7,7 @@ import { Toaster } from "sonner";
 import PwaRegistrar from "@/components/PwaRegistrar";
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#F3F7F5" }, { media: "(prefers-color-scheme: dark)", color: "#101B19" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#F7F5F0" }, { media: "(prefers-color-scheme: dark)", color: "#141412" }],
   viewportFit: "cover",
 };
 

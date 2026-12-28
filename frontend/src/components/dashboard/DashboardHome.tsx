@@ -11,7 +11,8 @@ import { Risks, RiskBadge } from "../activities/RiskBadge";
 import type { Week } from "@/lib/coach";
 import { ActivityRow, Badge, fullDate } from "../activities/ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
-import { ArrowRight } from "lucide-react";
+import { Almanac } from "../layout/Almanac";
+import { CalendarDays, ArrowRight, Clock3, BookOpen } from "lucide-react";
 import { briefingApi, dashboardApi } from "@/lib/api";
 import Markdown from "@/components/Markdown";
 
@@ -23,13 +24,12 @@ interface DashboardHomeProps {
   list: ReturnType<typeof useActivities>;
   target: string;
   setTarget: (value: string) => void;
-  search: () => void;
   onNavigate: (view: ViewType) => void;
   openChat: (courseId?: string) => void;
   openActivity: (activityId: string, item?: Activity) => void;
 }
 
-export default function DashboardHome({ riskError, onNavigate, openChat, openActivity, list, search, target, setTarget }: DashboardHomeProps) {
+export default function DashboardHome({ riskError, onNavigate, openChat, openActivity, list, target, setTarget }: DashboardHomeProps) {
   const { user } = useAuth();
   const { syncing } = useSync();
   const [briefing, setBriefing] = useState<any | null>(null);
@@ -126,34 +126,49 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
     heading.current?.focus();
   }
 
+  const date = new Date();
   return (
-    <div className="journal">
-      <h1 ref={heading} tabIndex={-1} className="mb-5">{seen ? "O que você deve começar hoje?" : "Seu dia em 3 números"}</h1>
+    <div className="journal front-page">
+      <div className="cover">
+      <div className="min-w-0">
+      {seen && ready && <time className="edition" dateTime={date.toISOString()}>
+        <span>{date.toLocaleDateString("pt-BR", { day: "2-digit" })}</span>
+        <b>{date.toLocaleDateString("pt-BR", { weekday: "long" })}<br/>{date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</b>
+      </time>}
+      <h1 ref={heading} tabIndex={-1} className={seen && ready ? "headline" : "mb-5"}>
+        {!ready ? "Agenda de hoje" : !seen ? "Seu dia em 3 números" :
+          focus ? <><em>Comece hoje</em> {focus.title}</> : "Nenhuma atividade em aberto."}
+      </h1>
       {waiting && <p role="status">Atualizando atividades e prazos…</p>}
       {(offline || (!list.received && list.error && dataError)) && <p role="alert">
-        {offline ? "Sem conexão." : list.error}
+        {offline ? "Sem conexão. Reconecte-se para atualizar os prazos." : "Não foi possível atualizar as atividades."}
         <button className="action" disabled={offline || list.loading} onClick={list.loadActivities}>Tentar novamente</button>
       </p>}
       {ready && <>
-        {!seen && <dl className="mb-6 flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
+        {!seen && <dl className="first-day mb-6 flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
           <div><dt>Pendentes</dt><dd className="text-xl font-bold">{pending}</dd></div>
           <div><dt>Atrasadas</dt><dd className="text-xl font-bold">{late}</dd></div>
           <div><dt>Próximo prazo</dt><dd className="font-bold">{next ? fullDate(next.due_date) : "Nenhum agendado"}</dd></div>
         </dl>}
-        <Priority item={focus} open={openActivity} />
-        {!seen ? <button className="action mt-3" onClick={finish}>Concluir</button> :
-          plan.groups.map(({label, rows}) => rows.length > 0 && <section key={label}>
+        <Priority showTitle={!seen} item={focus} open={openActivity} />
+        {!seen && <button className="action gap-2" onClick={finish}>Ver minha agenda <ArrowRight size={17}/></button>}
+      </>}
+      </div>
+      <Almanac />
+      </div>
+      {ready && seen && focus && <div className="columns-plan">
+          {plan.groups.map(({label, rows}) => <section key={label}>
             <h2>{label}</h2>
+            {!rows.length && <p className="text-grafite text-sm">Sem outros prazos {label === "Hoje" ? "para hoje" : label === "Depois" ? "à vista" : "nesta semana"}.</p>}
             {rows.map(item => <ActivityRow key={item.id} item={item} open={openActivity} />)}
           </section>)}
-      </>}
+          </div>}
       <div hidden={!seen}>
-      <button className="action mt-2 gap-2" onClick={() => onNavigate("atividades")}>Ver atividades <ArrowRight size={18} /></button>
-      <button className="action ml-2" onClick={search}>Buscar atividades (Ctrl/⌘ K)</button>
+      <button className="action gap-2" onClick={() => onNavigate("atividades")}><CalendarDays size={17}/>Ver todas as atividades <ArrowRight size={16}/></button>
       {ready && seen && !offline && <PushCard />}
       <details className="mt-5 border-t border-linha">
       <summary className="cursor-pointer py-4 font-semibold text-campus">Ver mais · Semana, metas, resumo e tutor</summary>
-      {riskError && <p role="status">Riscos indisponíveis. {riskError}</p>}
+      {riskError && <p role="status">Riscos indisponíveis. {riskError} Recarregue a página para tentar novamente.</p>}
       {dataError && <p role="alert">{dataError} {received && "Consulta de " + received}
         <button className="action" disabled={offline || loadingBriefing} onClick={loadData}>Tentar novamente</button>
       </p>}
@@ -170,7 +185,7 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
           <div className="reading mt-4">
             {briefing?.content ? <Markdown content={briefing.content} /> : <p>Resumo ainda não gerado.</p>}
           </div>
-          {generationError && <p role="alert">{generationError}</p>}
+          {generationError && <p role="alert">{generationError} Tente gerar o resumo novamente.</p>}
           <div className="mt-3 flex flex-wrap items-center gap-x-3">
             <button className="action" disabled={syncing || generatingBriefing || offline} onClick={handleGenerateBriefing}>
               {generatingBriefing ? "Gerando resumo…" : "Gerar resumo"}
@@ -204,16 +219,17 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
   );
 }
 
-const Priority = memo(function Priority({ item, open }: {
+const Priority = memo(function Priority({ item, open, showTitle }: {
+  showTitle: boolean;
   item?: Activity; open: DashboardHomeProps["openActivity"];
 }) {
-  if (!item) return <p>Nenhuma atividade em aberto.</p>;
-  return <article className="focus-entry rounded-foco bg-folha break-words">
-    <p className="text-grafite">{item.course_name || "Disciplina IFNMG"}</p>
-    <h2>{item.title}</h2>
-    <p>{fullDate(item.due_date)}</p>
+  if (!item) return showTitle ? <p>Nenhuma atividade em aberto.</p> : null;
+  return <article className="lead">
+    <p className="flex items-center gap-2 text-grafite"><BookOpen size={16} className="shrink-0" />{item.course_name || "Disciplina IFNMG"}</p>
+    {showTitle && <h2>{item.title}</h2>}
+    <p className="flex items-center gap-2 font-mono text-sm tabular-nums"><Clock3 size={16} className="shrink-0" />{fullDate(item.due_date)}</p>
     <Badge status={item.status} /><RiskBadge id={item.id} />
-    <div className="mt-4"><button className="primary" onClick={() => open(item.id, item)}>Abrir atividade</button></div>
+    <div className="mt-4"><button className="primary" onClick={() => open(item.id, item)}>Abrir atividade <ArrowRight size={17}/></button></div>
   </article>;
 });
 
@@ -229,7 +245,7 @@ const WeeklyGoal = memo(function WeeklyGoal({ list, target, setTarget }: Pick<Da
       <button className="action" onClick={list.loadActivities}>Tentar carregar a semana novamente</button> :
       !total ? <p>Semana livre de entregas. Aproveite para descansar ou revisar no seu ritmo.</p> : <>
         <p role="status">{done} de {total} atividades da semana concluídas</p>
-        <progress aria-label="Progresso da meta semanal" className="my-3 block h-3 w-full accent-campus"
+        <progress aria-label="Progresso da meta semanal" className="my-3 block h-[2px] w-full accent-campus"
           value={Math.min(done, goal)} max={goal} />
         <label>Minha meta
           <select value={goal === total ? "" : target} onChange={e => setTarget(e.target.value)}>

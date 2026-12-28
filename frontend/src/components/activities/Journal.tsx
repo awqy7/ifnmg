@@ -33,9 +33,9 @@ function Content({ storageKey, compact }: { storageKey: string; compact?: boolea
     {note.trim() && "Notas "}{items.length > 0 && `${items.filter(i => i.done).length}/${items.length}`}
   </small>;
 
-  return <section className="grid gap-3 rounded-foco border border-linha p-4">
-    <label className="grid gap-2 font-semibold">Minhas notas
-      <textarea className="rounded-lg border border-linha bg-folha p-2 font-normal" rows={3}
+  return <section className="grid gap-3">
+    <label className="min-w-0 grid gap-2 font-semibold">Minhas notas
+      <textarea className="w-full min-w-0 rounded-campo border border-grafite bg-papel p-2 font-normal" rows={3}
         value={note} onChange={e => update({ ...data, note: e.target.value })} />
     </label>
     <p role="status" className="text-sm text-grafite">{failed ? "Não foi possível salvar. Copie suas anotações antes de fechar." : "Salvo apenas neste aparelho."}</p>
@@ -48,7 +48,7 @@ function Content({ storageKey, compact }: { storageKey: string; compact?: boolea
       <button type="button" className="text-campus underline" aria-label={"Remover " + item.text}
         onClick={() => update({ ...data, items: items.filter((_, j) => i !== j) })}>Remover</button>
     </div>)}
-    <form className="flex gap-2" onSubmit={e => {
+    <form className="flex min-w-0 gap-2" onSubmit={e => {
       e.preventDefault();
       const input = e.currentTarget.elements.namedItem("step") as HTMLInputElement;
       const text = input.value.trim();
@@ -56,7 +56,7 @@ function Content({ storageKey, compact }: { storageKey: string; compact?: boolea
       input.value = "";
       input.focus();
     }}>
-      <input name="step" className="min-w-0 flex-1 rounded-lg border border-linha bg-folha p-2" aria-label="Novo item" placeholder="Novo item" />
+      <input name="step" className="min-w-0 flex-1 rounded-campo border border-grafite bg-papel p-2" aria-label="Novo item" placeholder="Novo item" />
       <button className="font-semibold text-campus">Adicionar</button>
     </form>
   </section>;

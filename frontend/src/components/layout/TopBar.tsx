@@ -6,7 +6,7 @@ import { useSync } from "@/contexts/SyncContext";
 import { ViewType } from "@/components/dashboard/Dashboard";
 import { useOffline } from "@/hooks/use-offline";
 import {
-  Bell,
+  Bell, Search,
   Menu,
   Settings,
   Mail,
@@ -17,6 +17,7 @@ import { moodleApi, notificationsApi } from "@/lib/api";
 
 
 interface TopBarProps {
+  search: () => void;
   onMenuToggle: () => void;
   onNavigate: (view: ViewType) => void;
   onOpenActivity?: (activityId: string) => void;
@@ -25,7 +26,7 @@ interface TopBarProps {
 }
 
 export default function TopBar({
-  onMenuToggle,
+  search, onMenuToggle,
   onNavigate,
   onOpenActivity,
   isVisible = true,
@@ -169,23 +170,28 @@ export default function TopBar({
     <header hidden={!isVisible} className="bar relative z-30 border-b border-linha">
       <div className="flex items-center gap-1 px-2 sm:px-6">
         <button onClick={onMenuToggle} className="lg:hidden" aria-label="Abrir menu"><Menu size={21} /></button>
-        <span className="mr-auto text-sm font-bold text-campus lg:hidden">IFNMG</span>
-        <button onClick={handleSync} disabled={syncing} className="lg:mr-auto" aria-label="Sincronizar com o Virtual2" title="Sincronizar com o Virtual2">
+        <span className="masthead mr-auto lg:hidden">IFNMG</span>
+        <button className="quick-find lg:mr-auto" onClick={search} aria-keyshortcuts="Control+k Meta+k">
+          <Search size={18} /><span className="sr-only lg:not-sr-only">Buscar atividades</span>
+          <kbd className="hidden lg:inline">Ctrl K</kbd>
+        </button>
+        <button onClick={handleSync} disabled={syncing} aria-label={syncing ? "Sincronizando…" : "Sincronizar com o Virtual2"} title="Sincronizar com o Virtual2">
           <RefreshCw className={syncing ? "animate-spin" : ""} size={17} />
           <span className="hidden sm:inline">{syncing ? "Sincronizando…" : "Sincronizar"}</span>
         </button>
-        <button onClick={() => onNavigate("configuracoes")} aria-label="Ajustes">
+        <button onClick={() => onNavigate("configuracoes")} className="top-settings" aria-label={user?.moodle_connected ? "Ajustes" : "Conectar ao Virtual2"}>
           <Settings size={18} /><span className="hidden sm:inline">{user?.moodle_connected ? "Ajustes" : "Conectar ao Virtual2"}</span>
         </button>
         <div ref={notificationsRef} className="relative">
-          <button ref={notificationsButtonRef} onClick={toggleNotifications} aria-label={countError ? "Avisos, contador indisponível" : `Avisos, ${unreadCount} não lidos`}
+          <button ref={notificationsButtonRef} onClick={toggleNotifications}
             aria-expanded={showNotifications} aria-controls="notifications-panel">
-            <Bell size={18} />Avisos
-            {!countError && unreadCount > 0 && <span className="rounded-selo bg-campus px-1 text-sobre-campus">{unreadCount}</span>}
+            <Bell size={18} /><span className="sr-only sm:not-sr-only">Avisos</span>
+            {!countError && unreadCount > 0 && <span className="font-mono tabular-nums rounded-selo bg-campus px-1 text-sobre-campus">{unreadCount}</span>}
+            <span className="sr-only">{countError ? "contador indisponível" : unreadCount ? "não lidos" : "0 não lidos"}</span>
           </button>
               {showNotifications && (
             <section id="notifications-panel" aria-label="Avisos"
-              className="absolute right-0 mt-2 max-h-[70dvh] w-[min(29rem,calc(100vw-2rem))] overflow-auto rounded-2xl border border-linha bg-folha p-4">
+              className="absolute right-0 mt-2 max-h-[70dvh] w-[min(29rem,calc(100vw-2rem))] overflow-auto rounded-foco border border-linha bg-papel p-5">
               <div className="flex flex-wrap items-center justify-between">
                 <h2 className="text-xl font-bold">Avisos</h2>
                 <button className="action" disabled={offline || saving} onClick={()=>{void loadNotifications();void fetchUnread();}}>Atualizar</button>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { chatApi } from "@/lib/api";
 import { useOffline } from "@/hooks/use-offline";
+import { ArrowUpRight } from "lucide-react";
 import Markdown from "@/components/Markdown";
 
 type Session = { id: string; title: string };
@@ -160,11 +161,11 @@ export default function ChatView({initialPrompt, initialCourseId}: {
       <div ref={pane} tabIndex={0} aria-label="Histórico da conversa" role="region"
         onScroll={({currentTarget:c})=>setAway(c.scrollHeight-c.clientHeight-c.scrollTop>12)}
         className="min-h-24 flex-1 space-y-4 overflow-auto p-4">
-        {!messages.length && !busy && !error && <div className="mx-auto max-w-md pt-6">
+        {!messages.length && !busy && !error && <div className="suggestions mx-auto max-w-md">
           <h2>Qual é sua dúvida?</h2>
           {!id && newButton}
           {["Quais são minhas próximas entregas?", "Crie um roteiro de estudos para esta semana"].map(q =>
-            <button key={q} className="action block w-full text-left" onClick={()=>setInput(q)}>{q}</button>)}
+            <button key={q} className="action block w-full text-left" onClick={()=>setInput(q)}>{q}<ArrowUpRight size={16}/></button>)}
         </div>}
         {messages.map((m,i)=>{
           const mine = m.role==="user";

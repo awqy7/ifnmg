@@ -51,21 +51,21 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     if (match[2] !== undefined) {
       // Bold + Italic (***texto***)
       nodes.push(
-        <strong key={`${keyPrefix}-bi${i++}`} className="font-bold italic text-white">
+        <strong key={`${keyPrefix}-bi${i++}`} className="font-bold italic text-inherit">
           {match[2]}
         </strong>
       );
     } else if (match[3] !== undefined) {
       // Bold (**texto**)
       nodes.push(
-        <strong key={`${keyPrefix}-b${i++}`} className="font-bold text-white">
+        <strong key={`${keyPrefix}-b${i++}`} className="font-bold text-inherit">
           {match[3]}
         </strong>
       );
     } else if (match[4] !== undefined) {
       // Italic (*texto*)
       nodes.push(
-        <em key={`${keyPrefix}-i${i++}`} className="italic text-zinc-200">
+        <em key={`${keyPrefix}-i${i++}`} className="italic text-inherit">
           {match[4]}
         </em>
       );
@@ -74,7 +74,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       nodes.push(
         <code
           key={`${keyPrefix}-c${i++}`}
-          className="rounded-md border border-accent/10 bg-accent/[0.08] px-1.5 py-0.5 font-mono text-[0.85em] text-accent"
+          className="rounded-md border border-linha bg-folha px-1.5 py-0.5 font-mono text-[0.85em] text-campus"
         >
           {match[5]}
         </code>
@@ -101,7 +101,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
           href={safeHref}
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-accent underline decoration-accent/30 underline-offset-2 transition-colors hover:text-accent-light"
+          className="font-medium text-campus underline decoration-campus underline-offset-2 transition-colors hover:text-campus"
         >
           {match[6]}
         </a>
@@ -180,9 +180,9 @@ export default function Markdown({ content }: { content: string }) {
       blocks.push(
         <pre
           key={key++}
-          className="my-3 overflow-x-auto rounded-2xl border border-white/10 bg-ink-950/70 p-3.5"
+          className="my-3 overflow-x-auto rounded-campo border border-linha bg-folha p-3.5"
         >
-          <code className="whitespace-pre font-mono text-[11px] text-accent-soft">
+          <code className="whitespace-pre font-mono text-[11px] text-campus">
             {codeLines.join("\n")}
           </code>
         </pre>
@@ -206,23 +206,23 @@ export default function Markdown({ content }: { content: string }) {
       if (rows.length > 0) {
         const [header, ...body] = rows;
         blocks.push(
-          <div key={key++} className="my-3 overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.01]">
+          <div key={key++} className="my-3 overflow-x-auto rounded-campo border border-linha bg-folha">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="border-b border-white/10 bg-white/[0.04]">
+                <tr className="border-b border-linha bg-folha">
                   {header.map((cell, ci) => (
-                    <th key={ci} className="px-3.5 py-2.5 text-left font-semibold text-white">
+                    <th key={ci} className="px-3.5 py-2.5 text-left font-semibold text-inherit">
                       {renderInline(cell, `th${key}-${ci}`)}
                     </th>
                   ))}
                 </tr>
               </thead>
               {body.length > 0 && (
-                <tbody className="divide-y divide-white/[0.05]">
+                <tbody className="divide-y divide-linha">
                   {body.map((row, ri) => (
-                    <tr key={ri} className="hover:bg-white/[0.02] transition-colors">
+                    <tr key={ri} className="hover:bg-folha transition-colors">
                       {row.map((cell, ci) => (
-                        <td key={ci} className="px-3.5 py-2 text-zinc-300">
+                        <td key={ci} className="px-3.5 py-2 text-inherit">
                           {renderInline(cell, `td${key}-${ri}-${ci}`)}
                         </td>
                       ))}
@@ -249,8 +249,7 @@ export default function Markdown({ content }: { content: string }) {
       const level = hMatch[1].length;
       const sizes = ["text-lg", "text-base", "text-sm", "text-xs"];
       blocks.push(
-        <div key={key++} className={`mb-1.5 mt-4 flex items-center gap-2 font-display font-semibold text-white ${sizes[level - 1]} first:mt-0`}>
-          {level <= 2 && <span className="h-4 w-0.5 rounded-full bg-accent" />}
+        <div key={key++} className={`mb-1.5 mt-4 flex items-center gap-2 font-display font-semibold text-inherit ${sizes[level - 1]} first:mt-0`}>
           {renderInline(hMatch[2], `h${key}`)}
         </div>
       );
@@ -260,7 +259,7 @@ export default function Markdown({ content }: { content: string }) {
 
     // Linha horizontal
     if (/^\s*(---|___|\ *\*\*\*)\ *$/.test(line)) {
-      blocks.push(<hr key={key++} className="my-3 border-0 border-t border-white/[0.07]" />);
+      blocks.push(<hr key={key++} className="my-3 border-0 border-t border-linha" />);
       i++;
       continue;
     }
@@ -275,7 +274,7 @@ export default function Markdown({ content }: { content: string }) {
       blocks.push(
         <blockquote
           key={key++}
-          className="my-3 rounded-r-xl border-l-2 border-accent/50 bg-accent/[0.03] px-3.5 py-2.5 text-zinc-300"
+          className="my-3 border-l-2 border-linha bg-folha px-3.5 py-2.5 text-inherit"
         >
           {renderWithBreaks(quoteLines.join("\n"), `q${key}`)}
         </blockquote>
@@ -299,15 +298,15 @@ export default function Markdown({ content }: { content: string }) {
         }
       }
       blocks.push(
-        <ul key={key++} className="my-2.5 ml-4 list-outside list-disc space-y-1.5 marker:text-accent/70">
+        <ul key={key++} className="my-2.5 ml-4 list-outside list-disc space-y-1.5 marker:text-campus">
           {items.map((item, j) => {
             const taskMatch = item.match(/^\[([ xX])\]\s+(.*)$/);
             if (taskMatch) {
               const checked = taskMatch[1].toLowerCase() === "x";
               return (
-                <li key={j} className="-ml-4 flex list-none items-start gap-2 pl-0.5 leading-relaxed text-zinc-300">
+                <li key={j} className="-ml-4 flex list-none items-start gap-2 pl-0.5 leading-relaxed text-inherit">
                   <span className={`inline-flex items-center justify-center w-3.5 h-3.5 mt-0.5 rounded border text-[10px] ${
-                    checked ? "border-accent/40 bg-accent/20 text-accent" : "border-white/20 bg-white/5 text-transparent"
+                    checked ? "border-linha bg-accent/20 text-campus" : "border-linha bg-folha text-transparent"
                   }`}>
                     ✓
                   </span>
@@ -318,7 +317,7 @@ export default function Markdown({ content }: { content: string }) {
               );
             }
             return (
-              <li key={j} className="pl-0.5 leading-relaxed text-zinc-300">
+              <li key={j} className="pl-0.5 leading-relaxed text-inherit">
                 {renderWithBreaks(item, `ul${key}-${j}`)}
               </li>
             );
@@ -344,9 +343,9 @@ export default function Markdown({ content }: { content: string }) {
         }
       }
       blocks.push(
-        <ol key={key++} className="my-2.5 ml-4 list-outside list-decimal space-y-1.5 marker:font-semibold marker:text-accent/70">
+        <ol key={key++} className="my-2.5 ml-4 list-outside list-decimal space-y-1.5 marker:font-semibold marker:text-campus">
           {items.map((item, j) => (
-            <li key={j} className="pl-0.5 leading-relaxed text-zinc-300">
+            <li key={j} className="pl-0.5 leading-relaxed text-inherit">
               {renderWithBreaks(item, `ol${key}-${j}`)}
             </li>
           ))}
@@ -381,7 +380,7 @@ export default function Markdown({ content }: { content: string }) {
       i++;
     }
     blocks.push(
-      <p key={key++} className="leading-6 text-zinc-300">
+      <p key={key++} className="leading-6 text-inherit">
         {paraLines.map((pLine, idx) => (
           <Fragment key={idx}>
             {idx > 0 && <br />}

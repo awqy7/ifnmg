@@ -1,10 +1,17 @@
 "use client";
 
+import { Sun, Moon, Monitor } from "lucide-react";
 import { PushSettings } from "@/components/Push";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { authApi, moodleApi, chatApi, notificationsApi } from "@/lib/api";
 import { useOffline } from "@/hooks/use-offline";
+
+const themes = [
+  { id: "system", name: "Sistema", icon: Monitor },
+  { id: "light", name: "Claro", icon: Sun },
+  { id: "dark", name: "Escuro", icon: Moon },
+];
 
 const reminders = {
   new_activity:"Novas atividades", daily_briefing:"Resumo diário",
@@ -59,7 +66,7 @@ export default function SettingsView() {
 
   async function changeTheme(value:string) {
     setTheme(value);
-    document.documentElement.dataset.theme=value;
+    document.documentElement.setAttribute("data-theme", value);
     if (user) {
       try {
         const key = `system-theme:${user.id}`;
@@ -123,12 +130,15 @@ export default function SettingsView() {
     {offline && <p role="status">Sem conexão. Reconecte para salvar as preferências na conta.</p>}
     <section>
       <h2>Aparência</h2>
-      <p className="mb-3 text-grafite">Claro e Escuro sincronizam com sua conta. Sistema acompanha a aparência do aparelho apenas neste navegador.</p>
-      <label>Tema
-        <select value={theme} disabled={sync==="Sincronizando…"} onChange={e=>changeTheme(e.target.value)}>
-          <option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Escuro</option>
-        </select>
-      </label>
+      <fieldset className="theme-options" disabled={sync==="Sincronizando…"}>
+        <legend className="sr-only">Tema</legend>
+        {themes.map(({ id, name, icon: Icon }) => <label key={id}>
+          <input className="sr-only" type="radio" name="tema" value={id}
+            checked={theme===id} onChange={()=>changeTheme(id)} />
+          <Icon size={17} aria-hidden />{name}
+        </label>)}
+      </fieldset>
+      <p className="mt-3 text-sm text-grafite">Claro e Escuro ficam salvos na sua conta. Sistema acompanha o tema deste aparelho.</p>
       <p role="status">{sync}</p>
       {sync.includes("Falha") && <button className="action" disabled={offline} onClick={()=>changeTheme(theme)}>Tentar sincronizar</button>}
     </section>

@@ -7,7 +7,7 @@ import {
   Home,
   CheckSquare,
   BookOpen,
-  NotebookTabs,
+  BookOpenText,
   MessageSquare,
   Library,
   Settings,
@@ -54,9 +54,9 @@ export default function Sidebar({
       {mobileOpen && <div onClick={onCloseMobile} className="fixed inset-0 z-40 bg-black/50 lg:hidden" />}
       <aside ref={panel} role={mobileOpen ? "dialog" : undefined} aria-modal={mobileOpen || undefined}
         aria-label="Menu principal"
-        className={`rail fixed inset-y-0 left-0 z-50 flex-col overflow-y-auto border-r border-linha bg-folha p-3 lg:static lg:flex ${mobileOpen ? "flex" : "hidden"} ${showFull ? "w-64" : "w-20"}`}>
-        <button className="font-bold text-campus" aria-label="IFNMG Assistente" onClick={() => onNavigate("home")}>
-          <NotebookTabs />{showFull && "IFNMG Assistente"}
+        className={`rail fixed inset-y-0 left-0 z-50 flex-col overflow-y-auto border-r border-linha bg-folha p-3 lg:static lg:flex ${mobileOpen ? "flex" : "hidden"} ${showFull ? "w-60" : "w-20"}`}>
+        <button className="masthead" aria-label="IFNMG Assistente" onClick={() => onNavigate("home")}>
+          <BookOpenText size={26} />{showFull && <span>IFNMG <em>Assistente</em></span>}
         </button>
         <nav aria-label="Principal" className="my-6 space-y-1">
           {menuItems.map(({id, label, icon: Icon}) =>
@@ -64,7 +64,7 @@ export default function Sidebar({
               onClick={() => onNavigate(id)}><Icon size={20} />{showFull && label}</button>)}
         </nav>
         <div className="mt-auto border-t border-linha pt-3">
-          {showFull && <p className="px-3 text-sm text-grafite">{user?.name}</p>}
+          {showFull && <p className="reader"><span aria-hidden>{user?.name?.trim().slice(0,1)}</span>{user?.name}</p>}
           <button onClick={logout} aria-label="Sair"><LogOut size={19} />{showFull && "Sair"}</button>
           <button onClick={mobileOpen ? onCloseMobile : onToggleDesktop} aria-label={showFull ? "Recolher menu" : "Expandir menu"}>
             {showFull ? <><ChevronLeft size={19} />Recolher menu</> : <ChevronRight size={19} />}

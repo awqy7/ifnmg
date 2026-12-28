@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Glass } from "glisse";
 import { Paperclip, Send, X, UploadCloud, ShieldCheck } from "lucide-react";
 import { CogSpinner } from "@/components/ui/CogSpinner";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
@@ -101,19 +100,19 @@ export default function SubmissionDialog({
   return (
     <div
       onMouseDown={(event) => event.target === event.currentTarget && !loading && onClose()}
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/[0.55] p-0 sm:items-center sm:p-4"
     >
-      <Glass
+      <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="submission-title"
         tabIndex={-1}
-        className="activity-sheet flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-white/15 bg-folha text-tinta shadow-2xl backdrop-blur-2xl sm:rounded-3xl"
+        className="activity-sheet flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-foco bg-papel text-tinta sm:rounded-foco"
       >
         <div className="flex items-start justify-between gap-3 border-b border-linha p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/15 text-campus">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-campo border border-linha bg-folha text-campus">
               <Send className="h-5 w-5" />
             </div>
             <div>
@@ -130,7 +129,7 @@ export default function SubmissionDialog({
             onClick={onClose}
             disabled={loading}
             aria-label="Fechar"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-grafite hover:bg-white/[0.08] hover:text-tinta disabled:opacity-40"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-campo text-grafite hover:bg-white/[0.08] hover:text-tinta disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -155,7 +154,7 @@ export default function SubmissionDialog({
               maxLength={20_000}
               rows={4}
               placeholder="Digite sua resposta caso a tarefa exija texto online..."
-              className="w-full resize-y rounded-2xl border border-white/12 bg-white/[0.04] p-3.5 text-sm leading-relaxed text-tinta placeholder:text-grafite focus:border-emerald-400/50 focus:outline-none"
+              className="w-full resize-y rounded-campo border border-grafite bg-papel p-3.5 text-sm leading-relaxed text-tinta placeholder:text-grafite focus:border-linha focus:outline-none"
             />
           </div>
 
@@ -171,9 +170,9 @@ export default function SubmissionDialog({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={loading}
-              className="group flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-6 text-grafite transition-all hover:border-emerald-400/40 hover:bg-emerald-500/[0.04] hover:text-campus disabled:opacity-40"
+              className="group flex w-full flex-col items-center justify-center gap-2 rounded-campo border border-dashed border-grafite bg-folha p-6 text-grafite transition-all hover:border-linha hover:bg-emerald-500/[0.04] hover:text-campus disabled:opacity-40"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-linha bg-white/[0.05] group-hover:border-emerald-400/30 group-hover:bg-emerald-500/10">
+              <span className="flex h-10 w-10 items-center justify-center rounded-campo border border-linha bg-white/[0.05] group-hover:border-linha group-hover:bg-emerald-500/10">
                 <UploadCloud className="h-5 w-5 text-campus" />
               </span>
               <span className="text-sm font-semibold text-grafite group-hover:text-campus">
@@ -186,11 +185,11 @@ export default function SubmissionDialog({
           </div>
 
           {files.length > 0 && (
-            <ul className="space-y-2 rounded-2xl border border-linha bg-white/[0.02] p-3">
+            <ul className="space-y-2 rounded-campo border border-linha bg-folha p-3">
               {files.map((file, index) => (
                 <li
                   key={`${file.name}-${file.lastModified}-${index}`}
-                  className="flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm text-grafite hover:bg-white/[0.04]"
+                  className="flex items-center gap-2.5 rounded-campo px-2 py-1.5 text-sm text-grafite hover:bg-papel"
                 >
                   <Paperclip className="h-4 w-4 shrink-0 text-campus" />
                   <span className="min-w-0 flex-1 break-words">{file.name}</span>
@@ -210,13 +209,13 @@ export default function SubmissionDialog({
                   </button>
                 </li>
               ))}
-              <li className="border-t border-white/[0.06] px-2 pt-2 text-right text-sm text-grafite">
+              <li className="border-t border-linha px-2 pt-2 text-right text-sm text-grafite">
                 Total: {formatFileSize(totalSize)} de 20 MB
               </li>
             </ul>
           )}
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm leading-relaxed text-prazo">
+          <label className="flex cursor-pointer items-start gap-3 rounded-campo border border-amber-400/30 bg-amber-500/10 p-4 text-sm leading-relaxed text-prazo">
             <input
               type="checkbox"
               checked={confirmed}
@@ -234,7 +233,7 @@ export default function SubmissionDialog({
           {error && (
             <div
               role="alert"
-              className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-sm text-atraso"
+              className="rounded-campo border border-rose-500/30 bg-rose-500/10 p-3.5 text-sm text-atraso"
             >
               {error}
             </div>
@@ -266,7 +265,7 @@ export default function SubmissionDialog({
             <span>{loading ? "Enviando ao Moodle..." : "Submeter Atividade"}</span>
           </Button>
         </div>
-      </Glass>
+      </div>
     </div>
   );
 }

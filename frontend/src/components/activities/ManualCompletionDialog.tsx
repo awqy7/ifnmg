@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Glass } from "glisse";
 import { CheckCircle2, Users, X, RotateCcw, Info } from "lucide-react";
 import { CogSpinner } from "@/components/ui/CogSpinner";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
@@ -74,23 +73,23 @@ export default function ManualCompletionDialog({
   return (
     <div
       onMouseDown={(event) => event.target === event.currentTarget && !loading && onClose()}
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/[0.55] p-0 sm:items-center sm:p-4"
     >
-      <Glass
+      <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="manual-completion-title"
         tabIndex={-1}
-        className="activity-sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/15 bg-folha text-tinta p-6 shadow-2xl backdrop-blur-2xl sm:rounded-3xl"
+        className="activity-sheet max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-foco bg-papel text-tinta p-6 sm:rounded-foco"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-campo border ${
                 alreadyCompleted
                   ? "border-amber-400/30 bg-amber-500/15 text-prazo"
-                  : "border-emerald-400/30 bg-emerald-500/15 text-campus"
+                  : "border-linha bg-folha text-campus"
               }`}
             >
               {alreadyCompleted ? <RotateCcw className="h-5 w-5" /> : <Users className="h-5 w-5" />}
@@ -112,14 +111,14 @@ export default function ManualCompletionDialog({
             onClick={onClose}
             disabled={loading}
             aria-label="Fechar"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-grafite hover:bg-white/[0.08] hover:text-tinta disabled:opacity-40"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-campo text-grafite hover:bg-white/[0.08] hover:text-tinta disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {alreadyCompleted ? (
-          <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4">
+          <div className="mt-5 flex items-start gap-3 rounded-campo border border-amber-400/30 bg-amber-500/10 p-4">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-prazo" />
             <p className="text-sm leading-relaxed text-prazo">
               A marcação local será removida. Caso o professor já tenha lançado a nota no Virtual2,
@@ -128,7 +127,7 @@ export default function ManualCompletionDialog({
           </div>
         ) : (
           <div className="mt-5 space-y-4">
-            <div className="flex items-start gap-3 rounded-2xl border border-sky-400/30 bg-sky-500/10 p-4">
+            <div className="flex items-start gap-3 rounded-campo border border-linha bg-folha p-4">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-registro" />
               <p className="text-sm leading-relaxed text-registro">
                 Esta ação remove o alerta de atraso no seu painel local sem submeter arquivos no Moodle.
@@ -145,9 +144,9 @@ export default function ManualCompletionDialog({
                   return (
                     <label
                       key={option.value}
-                      className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-all ${
+                      className={`flex cursor-pointer items-start gap-3 rounded-campo border p-3.5 transition-all ${
                         selected
-                          ? "border-emerald-400/40 bg-emerald-500/15"
+                          ? "border-linha bg-folha"
                           : "border-linha bg-white/[0.03] hover:border-white/20"
                       }`}
                     >
@@ -193,7 +192,7 @@ export default function ManualCompletionDialog({
                 maxLength={500}
                 onChange={(event) => setNote(event.target.value)}
                 placeholder="Ex.: Enviado pelo colega Pedro no grupo"
-                className="h-11 w-full rounded-xl border border-grafite bg-white/[0.04] px-3.5 text-sm text-tinta placeholder:text-grafite focus:border-emerald-400/50 focus:outline-none"
+                className="h-11 w-full rounded-campo border border-grafite bg-papel px-3.5 text-sm text-tinta placeholder:text-grafite focus:border-linha focus:outline-none"
               />
             </div>
           </div>
@@ -221,7 +220,7 @@ export default function ManualCompletionDialog({
             {alreadyCompleted ? "Remover" : "Confirmar"}
           </Button>
         </div>
-      </Glass>
+      </div>
     </div>
   );
 }

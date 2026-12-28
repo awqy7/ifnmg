@@ -2,7 +2,6 @@
 
 import { ActivityJournal } from "./Journal";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Glass } from "glisse";
 import {
   X,
 
@@ -91,6 +90,8 @@ export default function ActivityModal({
 
   const offline = useOffline();
   const summary = details ?? preview;
+  const kind = summary?.activity_type || summary?.type;
+  const kinds: Record<string, string> = { assign: "Tarefa", assignment: "Tarefa", quiz: "Questionário", forum: "Fórum" };
   if (!activityId) return null;
 
   const handleDownloadFile = async (file: any, index: number) => {
@@ -207,17 +208,17 @@ export default function ActivityModal({
   return (
     <div
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/70 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/[0.55] sm:items-center sm:p-4"
     >
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="activity-modal-title"
-        tabIndex={-1} className="activity-sheet max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-foco bg-folha text-tinta">
+        tabIndex={-1} className="activity-sheet max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-foco bg-papel text-tinta">
         <div className="flex items-start justify-between gap-3 border-b border-linha p-5">
           <div>
             <h2 id="activity-modal-title" className="text-[1.375rem] font-bold">{summary?.title || "Atividade"}</h2>
             {summary && <>
-              <p className="text-grafite">{summary.course_name} · {summary.activity_type || summary.type}</p>
+              <p className="text-grafite">{[summary.course_name, kinds[kind] || kind].filter(Boolean).join(" · ")}</p>
               <Badge status={summary.status} />
-              <p className="mt-2 tabular-nums">{fullDate(summary.due_date)}</p>
+              <p className="mt-2 text-sm tabular-nums">{fullDate(summary.due_date)}</p>
             </>}
             {offline && <p role="status">Sem conexão. Os detalhes podem estar incompletos.</p>}
           </div>
@@ -232,7 +233,7 @@ export default function ActivityModal({
             </div>
           ) : detailsError ? (
             <div role="alert" className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/15 text-atraso">
+              <span className="flex h-12 w-12 items-center justify-center rounded-campo bg-rose-500/15 text-atraso">
                 <AlertTriangle className="h-6 w-6" />
               </span>
               <p className="max-w-sm text-base text-atraso">{detailsError}</p>
@@ -244,7 +245,7 @@ export default function ActivityModal({
             <>
               {aiError && <p role="alert" className="text-atraso">{aiError}</p>}
               {isManualCompleted && (
-                <div className="flex items-start gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4">
+                <div className="flex items-start gap-3 rounded-campo border border-linha bg-folha p-4">
                   <Users className="h-5 w-5 shrink-0 text-registro" />
                   <div>
                     <p className="text-base font-bold text-registro">
@@ -257,31 +258,29 @@ export default function ActivityModal({
                 </div>
               )}
 
-              <ActivityJournal id={activityId} />
-              <ContractPanel id={activityId} />
               {/* Enunciado e Instruções */}
               <section className="space-y-2">
-                <div className="flex items-center gap-1.5 text-base font-bold  text-grafite">
+                <div className="flex items-center gap-2 font-semibold text-tinta">
                   <FileText className="h-4 w-4 text-campus" />
-                  <span>Enunciado & Instruções</span>
+                  <span>Enunciado</span>
                 </div>
-                <Glass className="p-4 rounded-2xl border border-linha bg-white/[0.02] whitespace-pre-wrap leading-relaxed text-grafite text-base">
+                <div className="whitespace-pre-wrap leading-relaxed text-tinta">
                   {details?.description || "Nenhuma instrução em texto cadastrada para esta atividade."}
-                </Glass>
+                </div>
               </section>
 
               {/* Anexos */}
               {details?.files && details.files.length > 0 && (
                 <section className="space-y-2">
-                  <div className="flex items-center gap-1.5 text-base font-bold  text-grafite">
+                  <div className="flex items-center gap-2 font-semibold text-tinta">
                     <Paperclip className="h-4 w-4 text-campus" />
                     <span>Anexos da Atividade ({details.files.length})</span>
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {details.files.map((file: any, idx: number) => (
-                      <Glass
+                      <div
                         key={idx}
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl border border-linha bg-white/[0.03] hover:border-emerald-400/40 transition-colors"
+                        className="flex items-center justify-between gap-3 p-3 rounded-campo border border-linha bg-white/[0.03] hover:border-linha transition-colors"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <FileText className="h-4 w-4 text-campus shrink-0" />
@@ -290,34 +289,37 @@ export default function ActivityModal({
                         <Button
                           variant="ghost"
                           size="sm"
+                          aria-label={`Baixar ${file.name}`}
                           onClick={() => handleDownloadFile(file, idx)}
                           disabled={downloadingFile === idx}
                           className="h-8 px-2 text-campus"
                         >
                           {downloadingFile === idx ? <CogSpinner size={12} /> : <Download className="h-3.5 w-3.5" />}
                         </Button>
-                      </Glass>
+                      </div>
                     ))}
                   </div>
                 </section>
               )}
 
+              <ContractPanel id={activityId} />
+              <ActivityJournal id={activityId} />
               {/* Explicação da IA */}
               {explanation && (
-                <Glass className="overflow-hidden rounded-2xl border border-emerald-400/30 bg-emerald-500/[0.06] p-4 text-base leading-relaxed text-grafite">
+                <div className="overflow-hidden rounded-campo border border-linha bg-folha p-4 text-base leading-relaxed text-grafite">
                   <div className="flex items-center gap-2 font-bold text-campus mb-2">
                     <Bot className="h-4 w-4" />
                     Orientação do Tutor IA
                   </div>
                   <Markdown content={explanation} />
-                </Glass>
+                </div>
               )}
             </>
           )}
         </div>
 
         {/* Footer */}
-        <div className="border-t border-linha bg-white/[0.02] p-4 sm:px-6">
+        <div className="border-t border-linha bg-folha p-4 sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
               {!isSubmitted && details && (
@@ -339,7 +341,7 @@ export default function ActivityModal({
                   variant="glass"
                   size="sm"
                   onClick={() => { setStatusError(null); setShowSubmissionDialog(true); }}
-                  className="text-base gap-1.5 border-emerald-400/30 text-campus"
+                  className="text-base gap-1.5 border-linha text-campus"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Enviar ao Virtual2</span>
@@ -352,7 +354,7 @@ export default function ActivityModal({
                 size="sm"
                 onClick={handleExplain}
                 disabled={!details || explaining}
-                className="text-base gap-1.5 text-campus border-emerald-400/30"
+                className="text-base gap-1.5 text-campus border-linha"
               >
                 {explaining ? (
                   <CogSpinner size={12} className="text-campus" />
@@ -381,7 +383,7 @@ export default function ActivityModal({
                 href={details.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 text-base font-bold text-ink-950 shadow-md transition-all hover:brightness-110 active:scale-95"
+                className="primary"
               >
                 <span>Abrir no Moodle</span>
                 <ExternalLink className="h-3.5 w-3.5" />

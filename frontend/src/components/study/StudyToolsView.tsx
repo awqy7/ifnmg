@@ -193,7 +193,7 @@ function Study({storageKey}:{storageKey:string}) {
     {review==="cards" && cards && <>
       <p role="status">Cartão {cards.index+1} de {cards.items.length}</p>
       <progress aria-label="Revisão" value={cards.index+1} max={cards.items.length}/>
-      <article aria-live="polite" className="rounded-2xl bg-folha p-6">
+      <article aria-live="polite" className="study-note">
         <h2>{back ? "Resposta" : "Pergunta"}</h2>
         <p className="whitespace-pre-wrap text-lg">{cards.items[cards.index][back?"back":"front"]}</p>
       </article>
@@ -228,8 +228,11 @@ function Study({storageKey}:{storageKey:string}) {
     </>}
     {!review && <>
       <section className="flex flex-wrap items-center justify-between gap-3">
-        <h2>{queue.length === 1 ? "1 cartão para hoje" : queue.length + " cartões para hoje"}</h2>
-        <button className="primary" disabled={!!busy || !queue.length} onClick={()=>setReview("daily")}>Revisar hoje</button>
+        <div>
+          <h2>{!queue.length ? (cards ? "Revisão em dia" : "Sua primeira revisão") : queue.length === 1 ? "1 cartão para hoje" : queue.length + " cartões para hoje"}</h2>
+          {!queue.length && <p className="text-grafite">{cards ? "Nenhum cartão para revisar hoje." : "Crie cartões com suas anotações para começar a revisar."}</p>}
+        </div>
+        {!!queue.length && <button className="primary" disabled={!!busy} onClick={()=>setReview("daily")}>Revisar hoje</button>}
       </section>
       {(cards || quiz) && <section><h2>Retomar</h2>
         {(["cards","quiz"] as const).map(k=>library[k] && <button key={k} disabled={!!busy} className="action w-full flex-wrap justify-between border-b border-linha text-left"
@@ -262,7 +265,7 @@ function Study({storageKey}:{storageKey:string}) {
           <label className="block">Texto ou assunto
             <textarea rows={5} value={text} onChange={e=>setText(e.target.value)} aria-invalid={text.length>30000}/>
           </label>
-          <p className="text-grafite">{text.length.toLocaleString("pt-BR")} / 30.000 caracteres. Para PDF ou arquivo indisponível, cole o trecho aqui. O texto será enviado à IA. Evite dados pessoais.</p>
+          <p className="text-sm text-grafite"><span className="tabular-nums">{text.length.toLocaleString("pt-BR")} / 30.000</span> caracteres. Para usar um PDF, cole o trecho aqui. Evite dados pessoais, pois o texto será enviado à IA.</p>
           {text.length>30000 && <p role="alert">Remova {text.length-30000} caracteres para gerar.</p>}
           <label className="block">Formato
             <select value={mode} onChange={e=>setMode(e.target.value as Mode)}>

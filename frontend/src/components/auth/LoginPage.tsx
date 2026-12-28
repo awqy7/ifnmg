@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Eye, EyeOff, NotebookTabs } from "lucide-react";
+import { Almanac } from "../layout/Almanac";
+import { Eye, EyeOff, BookOpenText, ArrowRight, ArrowUpRight } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOffline } from "@/hooks/use-offline";
 
@@ -41,12 +42,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="journal flex min-h-dvh flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <a className="action mb-4 gap-2" href="https://www.ifnmg.edu.br/"><NotebookTabs aria-hidden />IFNMG Assistente</a>
+    <main className="journal sign-in">
+      <div className="book-cover">
+        <a className="masthead" href="https://www.ifnmg.edu.br/"><BookOpenText size={29} aria-hidden /><span>IFNMG <em>Assistente</em></span></a>
+        <div className="book-title">
+          <p>Seu caderno<br/><em>de estudos.</em></p>
+          <Almanac />
+        </div>
+      </div>
+      <div className="login-form">
         <form onSubmit={submit} noValidate onInput={() => setError("")}
-          className="space-y-5 rounded-foco border border-linha bg-folha p-4 sm:p-8">
-          <h1>Entrar no Virtual2</h1>
+          className="space-y-5">
+          <div><h1>Entrar no Virtual2</h1>
+          <p className="mt-2 text-grafite">Use sua conta do IFNMG para acompanhar as atividades e os prazos das suas disciplinas.</p></div>
           <label className="block">Usuário
             <input ref={username} required autoComplete="username" autoCapitalize="none" spellCheck={false} name="username" />
           </label>
@@ -63,9 +71,9 @@ export default function LoginPage() {
           </div>
           {(offline || error) && <p role="alert">{offline ? "Sem conexão. Reconecte-se para entrar." : error}</p>}
           <button type="submit" disabled={loading || offline} aria-live="polite"
-            className="w-full rounded-campo bg-campus py-3 font-bold text-sobre-campus">{loading ? "Entrando…" : "Entrar"}</button>
+            className="primary w-full">{loading ? "Entrando…" : "Entrar"} <ArrowRight size={18}/></button>
         </form>
-        <a className="action mt-2" href="https://virtual2.ifnmg.edu.br/">Acessar o portal Virtual2</a>
+        <a className="action mt-4 gap-2" href="https://virtual2.ifnmg.edu.br/">Acessar o portal Virtual2 <ArrowUpRight size={16} /></a>
       </div>
     </main>
   );

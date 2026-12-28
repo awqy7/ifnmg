@@ -5,25 +5,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium tracking-normal transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950 disabled:pointer-events-none disabled:opacity-40 active:scale-[0.98] [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-campo text-sm font-medium transition-colors disabled:cursor-not-allowed [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default:
-          "bg-gradient-to-r from-emerald-400 to-emerald-500 text-ink-950 font-semibold shadow-[0_4px_16px_rgba(185,232,106,0.3)] hover:brightness-110",
-        accent:
-          "bg-gradient-to-r from-emerald-400 to-emerald-500 text-ink-950 font-semibold shadow-[0_4px_16px_rgba(185,232,106,0.3)] hover:brightness-110",
-        destructive:
-          "bg-gradient-to-r from-rose-500 to-red-600 text-white shadow-[0_4px_16px_rgba(244,63,94,0.3)] hover:brightness-110",
-        outline:
-          "border border-white/15 bg-white/[0.04] backdrop-blur-md text-zinc-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-white/[0.08] hover:border-white/25 hover:text-white",
-        secondary:
-          "bg-white/[0.07] backdrop-blur-md text-zinc-200 border border-white/10 hover:bg-white/[0.12] hover:text-white",
-        glass:
-          "bg-white/[0.08] backdrop-blur-xl border border-white/15 text-white shadow-[0_8px_24px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.18)] hover:bg-white/[0.14] hover:border-white/25",
-        ghost:
-          "text-zinc-400 hover:bg-white/[0.06] hover:text-white",
-        link: "text-accent underline-offset-4 hover:underline",
+        default: "primary",
+        accent: "primary",
+        destructive: "bg-atraso text-sobre-campus",
+        outline: "border border-linha text-campus hover:border-campus",
+        secondary: "bg-folha text-tinta",
+        glass: "border border-linha text-campus hover:border-campus",
+        ghost: "text-campus hover:bg-folha",
+        link: "action",
       },
       size: {
         default: "h-10 px-4 py-2",

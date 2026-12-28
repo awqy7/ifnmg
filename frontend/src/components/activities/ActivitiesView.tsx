@@ -7,6 +7,7 @@ import { useOffline } from "@/hooks/use-offline";
 import { api, saveDownloadedFile } from "@/lib/api";
 import type { useActivities } from "@/hooks/use-activities";
 import { filterActivities } from "@/lib/daily";
+import { Download } from "lucide-react";
 import { ActivityJournal } from "./Journal";
 
 interface ActivitiesViewProps {
@@ -58,13 +59,15 @@ export default function ActivitiesView({ openActivity, list, focusSearch }: Acti
 
   return (
     <div className="journal">
+      <div className="flex flex-wrap items-center justify-between gap-3">
       <h1>Atividades</h1>
-      <button type="button" className="mt-3 underline disabled:opacity-60" disabled={exporting}
+      <button type="button" className="action" disabled={exporting}
         onClick={exportCalendar}>
-        {exporting ? "Exportando…" : "Exportar .ics"}
+        <Download size={16}/>{exporting ? "Exportando…" : "Exportar .ics"}
       </button>
+      </div>
       {exportError && <p role="alert">Não foi possível exportar os prazos. Tente novamente.</p>}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="activity-filters mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <label>Disciplina
           <select value={course} onChange={e => setCourse(e.target.value)}>
             <option value="">Todas</option>
@@ -78,7 +81,7 @@ export default function ActivitiesView({ openActivity, list, focusSearch }: Acti
             <option value="done">Entregues e concluídas</option>
           </select>
         </label>
-        <div><label htmlFor="activity-search">Buscar</label> <button className="text-campus underline" onClick={clearSearch}>Limpar busca</button>
+        <div className="sm:col-span-2 xl:col-span-1"><label htmlFor="activity-search">Buscar</label>
           <input id="activity-search" ref={input} type="search" placeholder="Título, disciplina, descrição ou tipo"
             onChange={e => {
               const value = e.currentTarget.value;
@@ -99,7 +102,7 @@ export default function ActivitiesView({ openActivity, list, focusSearch }: Acti
       </p>}
       {!loading && !offline && !error && !rows.length &&
         <p>{activities.length ? "Nenhum resultado com estes filtros." : "Nenhuma atividade recebida."}</p>}
-      <ul>
+      <ul className="activities-list">
         {rows.map(item => (
           <li key={item.id} className="flex items-center border-t border-linha">
             <ActivityRow item={item} open={openActivity} />

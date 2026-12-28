@@ -114,7 +114,7 @@ export default function Dashboard() {
 
   const viewMap: Record<ViewType, React.ReactNode> = {
     home: (
-      <DashboardHome riskError={riskError} target={target} setTarget={setTarget} list={list} search={search}
+      <DashboardHome riskError={riskError} target={target} setTarget={setTarget} list={list}
         onNavigate={handleNavigate}
         openChat={openChat}
         openActivity={openActivityModal}
@@ -140,6 +140,7 @@ export default function Dashboard() {
 
       <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar
+          search={search}
           onMenuToggle={() => setMobileMenuOpen((o) => !o)}
           onNavigate={handleNavigate}
           onOpenActivity={openActivityModal}
@@ -148,10 +149,10 @@ export default function Dashboard() {
         />
         <main
           ref={mainRef}
-          className={`flex-1 overflow-y-auto overscroll-contain pb-28 lg:pb-0 ${currentView !== "cursos" ? "" : "app-backdrop dark"}`}
+          className="workspace flex-1 overflow-y-auto overscroll-contain"
         >
           <div className={currentView === "chat" ? "h-full" : "mx-auto w-full max-w-[1440px] p-4 sm:p-8"}>
-            <div key={currentView} className={currentView === "chat" ? "h-full" : currentView !== "cursos" ? "" : "view-enter"}>
+            <div key={currentView} className={currentView === "chat" ? "h-full" : ""}>
               {riskError && currentView === "atividades" && <p role="status">Riscos indisponíveis. {riskError}</p>}
               <Risks.Provider value={risks}>{viewMap[currentView]}</Risks.Provider>
             </div>
