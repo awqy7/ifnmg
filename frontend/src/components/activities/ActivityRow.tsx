@@ -36,6 +36,7 @@ export const ActivityRow = memo(function ActivityRow({ item, focus, open }: {
   const descriptionId = useId();
   const date = new Date(deadline(item.due_date));
   const hasDate = Number.isFinite(date.getTime());
+  const today = hasDate && date.toDateString() === new Date().toDateString();
   const course = item.course_name || "Disciplina IFNMG";
   const absolute = fullDate(item.due_date);
   const group = item.is_group_activity ? "Em grupo" : "";
@@ -47,9 +48,9 @@ export const ActivityRow = memo(function ActivityRow({ item, focus, open }: {
       <span className="deadline">
         {hasDate ? <>
           <span hidden id={descriptionId}>{absolute}</span>
-          {date.toDateString() === new Date().toDateString() && <span>Hoje</span>}
+          {today && <span className="today">Hoje</span>}
           <strong>{shortTime.format(date)}</strong>
-          <span>{date.getDate()} {shortMonth.format(date).replace(".", "")}</span>
+          {!today && <span>{date.getDate()} {shortMonth.format(date).replace(".", "")}</span>}
           {date.getFullYear() !== new Date().getFullYear() && <span>{date.getFullYear()}</span>}
         </> : absolute}
       </span>

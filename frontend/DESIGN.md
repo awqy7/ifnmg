@@ -1,20 +1,19 @@
-# Céu de estudo
+# IFNMG Assistente · Agenda
 
-A agenda mostra qual atividade abrir primeiro. Uma capivara de fones lê sob a lua no destaque principal. A mesma personagem identifica o aplicativo na tela de início, na entrada do Virtual2 e no tutor. As ilustrações são decorativas. Todo prazo e todo estado são apresentados em texto.
+A tela inicial responde a duas perguntas. Qual atividade precisa de atenção e quanto tempo falta para a entrega? O título, o prazo absoluto e o botão de abrir a atividade ficam juntos. O mostrador dá uma segunda leitura do prazo. O livro de páginas verdes identifica o aplicativo na entrada, na navegação e no tutor.
 
 ## Sistema visual
 
-- A raiz de `src/app/globals.css` define azul profundo para o fundo, índigo para as superfícies, lilás para a navegação e menta para a ação de abrir a atividade. Atrasos e prazos também têm símbolos e rótulos. O padrão de entrada é escuro. As preferências Claro, Escuro e Sistema continuam em Ajustes.
-- O Safari escolhe a família nativa por `-apple-system` e `ui-rounded`. Títulos usam pesos de 850 a 950, com espaçamento óptico mais justo. Inter e Nunito variáveis ficam no pacote local para os demais navegadores. Não são distribuídos arquivos da Apple.
-- A malha de espaçamento usa passos de 4 e 8 pixels. Controles têm raio de 14 a 16 px, itens da agenda de 22 px e o destaque principal de 26 a 32 px. As ações de navegação e do calendário reservam pelo menos 44 por 44 pixels CSS. A barra inferior tem espaço próprio e considera a área de gestos. No desktop a navegação lateral pode ser recolhida.
+- Preto puro no fundo, superfícies em cinza `#171718` e `#242425`, texto principal `#F5F5F7` e verde bem claro `#BAFFC4`. O verde destaca a ação principal, a navegação ativa e o prazo. A interface usa texto e ícones para distinguir estados. O tema claro usa um verde mais escuro para leitura sobre fundo claro. As escolhas Claro, Escuro e Sistema continuam disponíveis em Ajustes.
+- O Safari usa a família do sistema e a variante arredondada nos números do mostrador quando disponível. Nos demais navegadores, Inter variável é fornecida no pacote. Os títulos usam pesos entre 675 e 720. O app não distribui a fonte da Apple.
+- A malha de espaçamento usa passos de 4 e 8 pixels. As listas agrupam linhas com divisórias. Os cantos vão de 14 px nos campos a 32 px no destaque principal. As ações de navegação e do calendário reservam pelo menos 44 por 44 pixels CSS. A barra inferior tem espaço próprio e considera a área de gestos. No desktop a navegação lateral pode ser recolhida.
+- O anel mede as últimas 24 horas. Acima desse intervalo, fica completo e o texto informa dias e horas. Um prazo vencido aparece como “Em atraso”. Uma data ausente ou inválida deixa o mostrador fora da tela. O cálculo usa o relógio do dispositivo e pausa as atualizações quando a aba é ocultada. Ele não altera a situação oficial da entrega.
 - A data destacada no calendário é hoje. Pontos indicam atividades com prazo. Toque num dia para consultar as atividades, inclusive as concluídas. Toque novamente ou use o botão de fechar para retornar ao progresso. A meta configurável permanece em Ver mais. O calendário usa o fuso local do aparelho. Os horários de silêncio são de Brasília.
 - Ctrl ou Cmd com K abre a busca. O foco visível, o movimento reduzido e a navegação por teclado fazem parte do contrato de uso. A prioridade continua em `src/lib/activity-order.ts`.
 
-## Referências consultadas
+## Referências
 
-A [tipografia da Apple](https://developer.apple.com/fonts/), a [fonte de sistema no WebKit](https://webkit.org/blog/3709/using-the-system-font-in-web-content/), as orientações para [botões](https://developer.apple.com/design/human-interface-guidelines/buttons) e [modo escuro](https://developer.apple.com/design/human-interface-guidelines/dark-mode) orientaram a adaptação para a web. A [direção de ilustração do Duolingo](https://design.duolingo.com/illustration/duo) inspirou o uso de silhuetas simples e expressivas. A personagem do IFNMG foi desenhada em SVG no componente Almanac.
-
-Foram consultadas as skills [mobile-ios-design, visual-design-foundations e interaction-design](https://github.com/wshobson/agents/tree/6bd882757248cbe78282d8625b61fec169bf3045/plugins/ui-design/skills) e os perfis [UI Designer](https://github.com/msitarzewski/agency-agents/blob/main/design/design-ui-designer.md) e [Whimsy Injector](https://github.com/msitarzewski/agency-agents/blob/main/design/design-whimsy-injector.md). Esses materiais servem como referências de trabalho. A aplicação funciona sem eles.
+A [página brasileira da Apple](https://www.apple.com/br/) orientou a hierarquia visual, com títulos diretos e uma ação principal por destaque. A [tipografia da Apple](https://developer.apple.com/fonts/), o [uso da fonte do sistema no WebKit](https://webkit.org/blog/3709/using-the-system-font-in-web-content/) e as recomendações sobre [botões](https://developer.apple.com/design/human-interface-guidelines/buttons) e [modo escuro](https://developer.apple.com/design/human-interface-guidelines/dark-mode) orientaram a adaptação para a web.
 
 ## Verificação local
 
@@ -35,7 +34,7 @@ export IFNMG_URL=http://127.0.0.1:3420
 for script in tests/*_smoke.py; do python3 "$script" || exit 1; done
 ```
 
-Os cenários cobrem a primeira visita, agenda vazia, teclado, modal e confirmação, busca, filtros, materiais, troca de tema, avisos, textos longos e recuperação de erro. A entrega real no Virtual2, notificações externas e instalação em iPhone precisam de validação separada.
+O teste `deadline_smoke.py` avança o relógio do navegador até a virada de um prazo e verifica o tratamento de datas ausentes e inválidas. Os outros cenários cobrem a primeira visita, agenda vazia, teclado, modal e confirmação, busca, filtros, materiais, troca de tema, avisos, textos longos e recuperação de erro. A entrega real no Virtual2, notificações externas e instalação em iPhone precisam de validação separada.
 
 ## Perfis de iPhone
 

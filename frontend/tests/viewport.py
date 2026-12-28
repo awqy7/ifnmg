@@ -231,10 +231,8 @@ def home(page, width, height):
     loaded = page.evaluate(
         "[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family)"
     )
-    assert all(
-        any(name in f for f in loaded)
-        for name in ("Nunito", "Inter")
-    ), loaded
+    assert "Inter" in loaded, loaded
+    expect(page.get_by_role("timer")).to_be_visible()
 
     def failed_list(route):
         route.fulfill(status=503, json={"detail": "Lista indisponível"})

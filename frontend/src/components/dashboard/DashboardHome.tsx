@@ -7,13 +7,14 @@ import { memo, useContext, useCallback, useEffect, useMemo, useState, useRef } f
 import { ViewType } from "./Dashboard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSync } from "@/contexts/SyncContext";
-import { Activity, sortActivities, dailyPlan } from "@/lib/activity-order";
+import { Activity, sortActivities, dailyPlan, deadline } from "@/lib/activity-order";
 import { Risks, RiskBadge } from "../activities/RiskBadge";
 import type { Week } from "@/lib/coach";
 import { ActivityRow, Badge, fullDate } from "../activities/ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
+import { DeadlineClock } from "./DeadlineClock";
 import { Almanac } from "../layout/Almanac";
-import { CalendarDays, ArrowRight, Clock3, BookOpen, Sparkles, ListChecks } from "lucide-react";
+import { CalendarDays, ArrowRight, Clock3, BookOpen, ListChecks } from "lucide-react";
 import { briefingApi, dashboardApi } from "@/lib/api";
 import Markdown from "@/components/Markdown";
 
@@ -128,20 +129,21 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
   }
 
   const date = new Date();
+  const due = deadline(focus?.due_date);
   return (
     <div className="journal front-page">
       {seen && ready && <div className="greeting">
-        <p>Olá{user?.name?.trim() ? ", " + user.name.trim().split(/\s+/)[0] : ""}! <Sparkles aria-hidden /></p>
+        <p>Olá{user?.name?.trim() ? ", " + user.name.trim().split(/\s+/)[0] : ""}!</p>
         <time dateTime={date.toISOString()}><CalendarDays size={17} aria-hidden/>
           {date.toLocaleDateString("pt-BR", { weekday: "long", day:"numeric", month:"long" })}
         </time>
       </div>}
       <div className={seen ? "cover" : "cover welcome"}>
-      <Almanac />
+      {seen && ready && Number.isFinite(due) ? <DeadlineClock due={due} /> : <Almanac />}
       <div className="cover-copy">
       <h1 ref={heading} tabIndex={-1} className={seen && ready ? "headline" : "mb-5"}>
         {!ready ? "Agenda de hoje" : !seen ? "Seu dia em 3 números" :
-          focus ? <><em><Sparkles size={16} aria-hidden/>Comece hoje</em> {focus.title}</> : "Nenhuma atividade em aberto."}
+          focus ? <><em>Comece hoje</em> {focus.title}</> : "Nenhuma atividade em aberto."}
       </h1>
       {waiting && <p role="status">Atualizando atividades e prazos…</p>}
       {(offline || (!list.received && list.error && dataError)) && <p role="alert">

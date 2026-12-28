@@ -170,9 +170,9 @@ export default function SubmissionDialog({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={loading}
-              className="group flex w-full flex-col items-center justify-center gap-2 rounded-campo border border-dashed border-grafite bg-folha p-6 text-grafite transition-all hover:border-linha hover:bg-emerald-500/[0.04] hover:text-campus disabled:opacity-40"
+              className="group flex w-full flex-col items-center justify-center gap-2 rounded-campo border border-dashed border-grafite bg-folha p-6 text-grafite transition-all hover:border-linha hover:bg-papel hover:text-campus disabled:opacity-40"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-campo border border-linha bg-white/[0.05] group-hover:border-linha group-hover:bg-emerald-500/10">
+              <span className="flex h-10 w-10 items-center justify-center rounded-campo border border-linha bg-white/[0.05] group-hover:border-linha group-hover:bg-papel">
                 <UploadCloud className="h-5 w-5 text-campus" />
               </span>
               <span className="text-sm font-semibold text-grafite group-hover:text-campus">
@@ -215,13 +215,13 @@ export default function SubmissionDialog({
             </ul>
           )}
 
-          <label className="flex cursor-pointer items-start gap-3 rounded-campo border border-amber-400/30 bg-amber-500/10 p-4 text-sm leading-relaxed text-prazo">
+          <label className="flex cursor-pointer items-start gap-3 rounded-campo border border-linha bg-folha p-4 text-sm leading-relaxed text-prazo">
             <input
               type="checkbox"
               checked={confirmed}
               onChange={(event) => setConfirmed(event.target.checked)}
               disabled={loading}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-emerald-400"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-campus"
             />
             <span>
               Revisei os arquivos e confirmo que desejo submeter oficialmente esta tarefa no
@@ -233,7 +233,7 @@ export default function SubmissionDialog({
           {error && (
             <div
               role="alert"
-              className="rounded-campo border border-rose-500/30 bg-rose-500/10 p-3.5 text-sm text-atraso"
+              className="rounded-campo border border-grafite bg-folha p-3.5 text-sm text-atraso"
             >
               {error}
             </div>

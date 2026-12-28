@@ -170,7 +170,7 @@ export default function TopBar({
     <header hidden={!isVisible} className="bar relative z-30 border-b border-linha">
       <div className="flex items-center gap-1 px-2 sm:px-6">
         <button onClick={onMenuToggle} className="lg:hidden" aria-label="Abrir menu"><Menu size={21} /></button>
-        <span className="masthead mr-auto lg:hidden">IFNMG</span>
+        <span className="masthead mr-auto lg:hidden"><span className="brand-mark" aria-hidden="true" />IFNMG</span>
         <button className="quick-find lg:mr-auto" onClick={search} aria-keyshortcuts="Control+k Meta+k">
           <Search size={18} /><span className="sr-only lg:not-sr-only">Buscar atividades</span>
           <kbd className="hidden lg:inline">Ctrl K</kbd>

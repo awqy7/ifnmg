@@ -88,7 +88,7 @@ export default function ManualCompletionDialog({
             <div
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-campo border ${
                 alreadyCompleted
-                  ? "border-amber-400/30 bg-amber-500/15 text-prazo"
+                  ? "border-grafite bg-folha text-prazo"
                   : "border-linha bg-folha text-campus"
               }`}
             >
@@ -118,7 +118,7 @@ export default function ManualCompletionDialog({
         </div>
 
         {alreadyCompleted ? (
-          <div className="mt-5 flex items-start gap-3 rounded-campo border border-amber-400/30 bg-amber-500/10 p-4">
+          <div className="mt-5 flex items-start gap-3 rounded-campo border border-linha bg-folha p-4">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-prazo" />
             <p className="text-sm leading-relaxed text-prazo">
               A marcação local será removida. Caso o professor já tenha lançado a nota no Virtual2,

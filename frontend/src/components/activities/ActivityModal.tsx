@@ -233,7 +233,7 @@ export default function ActivityModal({
             </div>
           ) : detailsError ? (
             <div role="alert" className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-campo bg-rose-500/15 text-atraso">
+              <span className="flex h-12 w-12 items-center justify-center rounded-campo bg-folha text-atraso">
                 <AlertTriangle className="h-6 w-6" />
               </span>
               <p className="max-w-sm text-base text-atraso">{detailsError}</p>

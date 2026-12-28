@@ -57,3 +57,21 @@ export function dailyPlan(items: Activity[], risks: Map<string, Risk>, week?: We
     pending: open.filter(a => a.status === "pending").length,
     late: open.filter(a => a.status === "late").length };
 }
+
+// A escala visual cobre as últimas 24 horas. O texto cobre qualquer prazo.
+export function deadlineClock(due: number, now: number) {
+  if (!Number.isFinite(due)) return null;
+  const delta = due - now;
+  const minutes = Math.floor(Math.abs(delta) / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  const value = delta === 0 ? "0 min" : minutes === 0 ? "<1 min"
+    : days ? days + "d" + (days < 100 && hours % 24 ? " " + (hours % 24) + "h" : "")
+    : hours ? hours + "h" + (minutes % 60 ? " " + String(minutes % 60).padStart(2,"0") + "min" : "")
+    : minutes + " min";
+  return {
+    value,
+    label: delta > 0 ? "Restante" : delta === 0 ? "Agora" : "Em atraso",
+    fraction: Math.min(1, Math.max(0, delta / 86_400_000)),
+  };
+}

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Almanac } from "../layout/Almanac";
-import { Eye, EyeOff, GraduationCap, ArrowRight, ArrowUpRight } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, ArrowUpRight } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOffline } from "@/hooks/use-offline";
 
@@ -44,9 +44,9 @@ export default function LoginPage() {
   return (
     <main className="journal sign-in">
       <div className="book-cover">
-        <a className="masthead" href="https://www.ifnmg.edu.br/"><GraduationCap size={38} aria-hidden /><span>IFNMG <em>Assistente</em></span></a>
+        <a className="masthead" href="https://www.ifnmg.edu.br/"><span className="brand-mark" aria-hidden="true" /><span>IFNMG <em>Assistente</em></span></a>
         <div className="book-title">
-          <p>Seu ritmo.<br/><em>Seus estudos.</em></p>
+          <p>Sua agenda.<br/><em>Seu ritmo.</em></p>
           <Almanac />
         </div>
       </div>
