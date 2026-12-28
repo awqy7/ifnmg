@@ -32,7 +32,7 @@ module.exports = {
       },
       fontSize: Object.fromEntries([1,2,3,4,5,6,7,"display"].map(n => [`scale-${n}`, `var(--scale-${n})`])),
       borderRadius: {
-        selo: "3px", campo: "5px", foco: "8px",
+        selo: "999px", campo: "14px", foco: "24px",
         "4xl": "2rem",
         "5xl": "2.5rem",
       },

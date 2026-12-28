@@ -133,7 +133,7 @@ export default function SettingsView() {
     setSavingAI(false);
   };
 
-  return <div className="journal">
+  return <div className="journal settings">
     <h1>Ajustes</h1>
     {offline && <p role="status">Sem conexão. Reconecte para salvar as preferências na conta.</p>}
     <section>

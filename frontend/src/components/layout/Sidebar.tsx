@@ -7,7 +7,7 @@ import {
   Home,
   CheckSquare,
   BookOpen,
-  BookOpenText,
+  GraduationCap,
   MessageSquare,
   Library,
   Settings,
@@ -56,7 +56,7 @@ export default function Sidebar({
         aria-label="Menu principal"
         className={`rail fixed inset-y-0 left-0 z-50 flex-col overflow-y-auto border-r border-linha bg-folha p-3 lg:static lg:flex ${mobileOpen ? "flex" : "hidden"} ${showFull ? "w-60" : "w-20"}`}>
         <button className="masthead" aria-label="IFNMG Assistente" onClick={() => onNavigate("home")}>
-          <BookOpenText size={26} />{showFull && <span>IFNMG <em>Assistente</em></span>}
+          <GraduationCap size={38} aria-hidden />{showFull && <span>IFNMG <em>Assistente</em></span>}
         </button>
         <nav aria-label="Principal" className="my-6 space-y-1">
           {menuItems.map(({id, label, icon: Icon}) =>

@@ -11,7 +11,7 @@ export default function Home() {
   const { user, loading } = useAuth();
 
   useEffect(() => {
-    let theme = user?.theme || "system";
+    let theme = user?.theme || "dark";
     try {
       if (user?.id && localStorage.getItem(`system-theme:${user?.id}`)) theme = "system";
     } catch { /* Armazenamento local indisponível. */ }

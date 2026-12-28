@@ -1,6 +1,7 @@
 "use client";
 
 import { PushCard } from "@/components/Push";
+import { WeekOverview } from "./WeekOverview";
 import WeekPlan from "./WeekPlan";
 import { memo, useContext, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { ViewType } from "./Dashboard";
@@ -12,7 +13,7 @@ import type { Week } from "@/lib/coach";
 import { ActivityRow, Badge, fullDate } from "../activities/ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
 import { Almanac } from "../layout/Almanac";
-import { CalendarDays, ArrowRight, Clock3, BookOpen } from "lucide-react";
+import { CalendarDays, ArrowRight, Clock3, BookOpen, Sparkles, ListChecks } from "lucide-react";
 import { briefingApi, dashboardApi } from "@/lib/api";
 import Markdown from "@/components/Markdown";
 
@@ -129,15 +130,18 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
   const date = new Date();
   return (
     <div className="journal front-page">
-      <div className="cover">
-      <div className="min-w-0">
-      {seen && ready && <time className="edition" dateTime={date.toISOString()}>
-        <span>{date.toLocaleDateString("pt-BR", { day: "2-digit" })}</span>
-        <b>{date.toLocaleDateString("pt-BR", { weekday: "long" })}<br/>{date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</b>
-      </time>}
+      {seen && ready && <div className="greeting">
+        <p>Olá{user?.name?.trim() ? ", " + user.name.trim().split(/\s+/)[0] : ""}! <Sparkles aria-hidden /></p>
+        <time dateTime={date.toISOString()}><CalendarDays size={17} aria-hidden/>
+          {date.toLocaleDateString("pt-BR", { weekday: "long", day:"numeric", month:"long" })}
+        </time>
+      </div>}
+      <div className={seen ? "cover" : "cover welcome"}>
+      <Almanac />
+      <div className="cover-copy">
       <h1 ref={heading} tabIndex={-1} className={seen && ready ? "headline" : "mb-5"}>
         {!ready ? "Agenda de hoje" : !seen ? "Seu dia em 3 números" :
-          focus ? <><em>Comece hoje</em> {focus.title}</> : "Nenhuma atividade em aberto."}
+          focus ? <><em><Sparkles size={16} aria-hidden/>Comece hoje</em> {focus.title}</> : "Nenhuma atividade em aberto."}
       </h1>
       {waiting && <p role="status">Atualizando atividades e prazos…</p>}
       {(offline || (!list.received && list.error && dataError)) && <p role="alert">
@@ -154,17 +158,31 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
         {!seen && <button className="action gap-2" onClick={finish}>Ver minha agenda <ArrowRight size={17}/></button>}
       </>}
       </div>
-      <Almanac />
       </div>
-      {ready && seen && focus && <div className="columns-plan">
-          {plan.groups.map(({label, rows}) => <section key={label}>
-            <h2>{label}</h2>
-            {!rows.length && <p className="text-grafite text-sm">Sem outros prazos {label === "Hoje" ? "para hoje" : label === "Depois" ? "à vista" : "nesta semana"}.</p>}
-            {rows.map(item => <ActivityRow key={item.id} item={item} open={openActivity} />)}
-          </section>)}
-          </div>}
+      {ready && seen && <div className="columns-plan">
+        <section className="upcoming">
+          <div className="agenda-title">
+            <h2><ListChecks size={23} aria-hidden />Outros prazos</h2>
+            <button className="action" aria-label="Ver todas as atividades" onClick={() => onNavigate("atividades")}>
+              Ver todas <ArrowRight size={16}/>
+            </button>
+          </div>
+          {plan.groups.flatMap(group => group.rows).map(item =>
+            <ActivityRow key={item.id} item={item} open={openActivity} />)}
+          {!plan.groups.some(group=>group.rows.length > 0) &&
+            <p className="text-grafite">Nenhum outro prazo em aberto.</p>}
+        </section>
+        {list.received ? <WeekOverview today={date} items={list.activities} open={openActivity} /> :
+          <section className="week-view">
+            <h2><CalendarDays size={21} aria-hidden />Esta semana</h2>
+            <p role="status" className="mt-4">{list.loading ? "Carregando a semana…" :
+              "A lista completa de atividades está indisponível."}</p>
+            {!list.loading && <button className="action" disabled={offline} onClick={list.loadActivities}>
+              Recarregar semana
+            </button>}
+          </section>}
+      </div>}
       <div hidden={!seen}>
-      <button className="action gap-2" onClick={() => onNavigate("atividades")}><CalendarDays size={17}/>Ver todas as atividades <ArrowRight size={16}/></button>
       {ready && seen && !offline && <PushCard />}
       <details className="mt-5 border-t border-linha">
       <summary className="cursor-pointer py-4 font-semibold text-campus">Ver mais · Semana, metas, resumo e tutor</summary>

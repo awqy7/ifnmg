@@ -212,6 +212,17 @@ def home(page, width, height):
     page.reload()
     page.locator(".headline").wait_for()
     expect(page.locator(".headline")).to_contain_text("Comece hoje")
+    days = page.locator(".week-days button")
+    expect(days).to_have_count(7)
+    expect(page.locator('.week-days [aria-current="date"]')).to_have_count(1)
+    for day in days.all():
+        box = day.bounding_box()
+        assert box["width"] >= 44 and box["height"] >= 44, box
+    days.first.click()
+    expect(days.first).to_have_attribute("aria-pressed", "true")
+    fits(page)
+    button(page, "Fechar dia").click()
+    expect(days.first).to_have_attribute("aria-pressed", "false")
     assert not page.get_by_text("Sua semana", exact=True).is_visible()
     page.locator("summary").first.click()
     page.get_by_text("Sua semana", exact=True).wait_for()
@@ -222,14 +233,24 @@ def home(page, width, height):
     )
     assert all(
         any(name in f for f in loaded)
-        for name in ("Newsreader", "Inter", "JetBrains Mono")
+        for name in ("Nunito", "Inter")
     ), loaded
+
+    def failed_list(route):
+        route.fulfill(status=503, json={"detail": "Lista indisponível"})
+
+    page.route("**/api/activities?*", failed_list)
+    page.reload()
+    button(page, "Recarregar semana").wait_for()
+    expect(page.locator(".week-days")).to_have_count(0)
+    expect(page.locator(".week-progress")).to_have_count(0)
+    fits(page)
 
     def empty(route):
         route.fulfill(json=[])
 
     page.route("**/api/activities?*", empty)
-    page.reload()
+    button(page, "Recarregar semana").click()
     page.get_by_text("Nenhuma atividade em aberto.").wait_for()
     assert not button(page, "Abrir atividade").count()
     fits(page)

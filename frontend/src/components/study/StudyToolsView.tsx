@@ -1,5 +1,6 @@
 "use client";
 
+import { Layers } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOffline } from "@/hooks/use-offline";
@@ -227,11 +228,11 @@ function Study({storageKey}:{storageKey:string}) {
         </>}
     </>}
     {!review && <>
-      <section className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <section className="study-intro flex flex-wrap items-center justify-between gap-3">
+        <div><Layers aria-hidden/><div>
           <h2>{!queue.length ? (cards ? "Revisão em dia" : "Sua primeira revisão") : queue.length === 1 ? "1 cartão para hoje" : queue.length + " cartões para hoje"}</h2>
           {!queue.length && <p className="text-grafite">{cards ? "Nenhum cartão para revisar hoje." : "Crie cartões com suas anotações para começar a revisar."}</p>}
-        </div>
+        </div></div>
         {!!queue.length && <button className="primary" disabled={!!busy} onClick={()=>setReview("daily")}>Revisar hoje</button>}
       </section>
       {(cards || quiz) && <section><h2>Retomar</h2>
