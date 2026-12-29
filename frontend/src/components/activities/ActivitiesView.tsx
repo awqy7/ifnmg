@@ -11,12 +11,13 @@ import { Download, Search } from "lucide-react";
 import { ActivityJournal } from "./Journal";
 
 interface ActivitiesViewProps {
+  canExport: boolean;
   list: ReturnType<typeof useActivities>;
   focusSearch: boolean;
   openActivity: (activityId: string, item: ActivityItem) => void;
 }
 
-export default function ActivitiesView({ openActivity, list, focusSearch }: ActivitiesViewProps) {
+export default function ActivitiesView({ canExport, openActivity, list, focusSearch }: ActivitiesViewProps) {
   const { activities, loading, error, received, loadActivities } = list;
   const [filter, setFilter] = useState<string>("all");
   const offline = useOffline();
@@ -61,10 +62,10 @@ export default function ActivitiesView({ openActivity, list, focusSearch }: Acti
     <div className="journal">
       <div className="flex flex-wrap items-center justify-between gap-3">
       <h1>Atividades</h1>
-      <button type="button" className="action" disabled={exporting}
+      {canExport && <button type="button" className="action" disabled={exporting}
         onClick={exportCalendar}>
         <Download size={16}/>{exporting ? "Exportando…" : "Exportar .ics"}
-      </button>
+      </button>}
       </div>
       {exportError && <p role="alert">Não foi possível exportar os prazos. Tente novamente.</p>}
       <div className="activity-filters">

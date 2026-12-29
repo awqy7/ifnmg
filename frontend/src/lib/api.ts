@@ -38,7 +38,8 @@ async function renewSession(current: typeof session) {
   const revision = current.revision;
   const res = await fetch("/api/auth/refresh", { method: "POST", credentials: "include" });
   if (current !== session) return;
-  if (res.status === 401) expire(current, revision);
+  // Em instalações anteriores, a renovação ainda não existe.
+  if (res.status === 401 || res.status === 404) expire(current, revision);
   if (!res.ok) throw new Error("Não foi possível renovar a sessão.");
   current.revision++;
 }

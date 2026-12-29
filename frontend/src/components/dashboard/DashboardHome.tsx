@@ -30,6 +30,7 @@ interface StudyActivity extends Activity {
 }
 
 interface DashboardHomeProps {
+  legacy?: boolean;
   riskError: string;
   list: ReturnType<typeof useActivities>;
   target: string;
@@ -40,7 +41,7 @@ interface DashboardHomeProps {
   openActivity: (activityId: string, item?: Activity) => void;
 }
 
-export default function DashboardHome({ riskError, onNavigate, openChat, startStudy, openActivity, list, target, setTarget }: DashboardHomeProps) {
+export default function DashboardHome({ legacy, riskError, onNavigate, openChat, startStudy, openActivity, list, target, setTarget }: DashboardHomeProps) {
   const { user } = useAuth();
   const { syncing } = useSync();
   const [briefing, setBriefing] = useState<any | null>(null);
@@ -231,7 +232,8 @@ export default function DashboardHome({ riskError, onNavigate, openChat, startSt
       {!offline && <PushCard />}
       {riskError && <p role="status">Riscos indisponíveis. {riskError} Recarregue a página para tentar novamente.</p>}
       <WeeklyGoal target={target} setTarget={setTarget} list={list} today={new Date(date).setHours(0,0,0,0)} />
-      <WeekPlan onWeek={setWeek} open={openActivity} />
+      {legacy === false && <WeekPlan onWeek={setWeek} open={openActivity} />}
+      {legacy && <p className="text-grafite">Planejamento automático indisponível neste servidor. Consulte os próximos dias em Agenda e prazos.</p>}
       {received && <>
         <section>
           <h2>Resumo do dia</h2>

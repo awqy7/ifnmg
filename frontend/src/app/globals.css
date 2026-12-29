@@ -410,6 +410,10 @@ button:disabled { cursor:not-allowed; opacity:.64; }
   .book-title .almanac { margin:.5rem auto; }
   .login-form { padding:1rem 0 0; }
 }
+@media (max-width:760px) and (max-height:625px) {
+  .book-title { display:none; }
+  .book-cover .masthead .brand-mark { display:block; }
+}
 .study-intro { background:var(--folha); padding:1.25rem; border-radius:24px; }
 .journal section.study-intro { border:0; }
 .study-intro > div { display:flex; gap:1rem; align-items:center; flex:1 1 19rem; }

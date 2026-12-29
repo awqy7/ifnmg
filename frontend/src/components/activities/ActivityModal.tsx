@@ -31,6 +31,7 @@ import { Badge, fullDate } from "./ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
 
 interface ActivityModalProps {
+  canAnalyze: boolean;
   preview?: Activity;
   activityId: string | null;
   onClose: () => void;
@@ -38,6 +39,7 @@ interface ActivityModalProps {
 }
 
 export default function ActivityModal({
+  canAnalyze,
   activityId,
   preview,
   onClose,
@@ -300,7 +302,7 @@ export default function ActivityModal({
                 </section>
               )}
 
-              <ContractPanel id={activityId} />
+              {canAnalyze && <ContractPanel id={activityId} />}
               <ActivityJournal id={activityId} />
               {/* Explicação da IA */}
               {explanation && (

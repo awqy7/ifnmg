@@ -17,6 +17,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  busyServer: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -44,14 +45,19 @@ async function apiFetch(path: string, options: RequestInit = {}) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busyServer, setBusyServer] = useState(false);
 
   /**
    * Tenta recuperar o usuário autenticado.
    * O proxy mantém o cookie em primeira parte, inclusive no Safari/iOS.
    */
-  const fetchMe = async (): Promise<User | null> => {
+  const fetchMe = async (initial = false): Promise<User | null> => {
+    const current = sessionGeneration();
     try {
       const res = await apiFetch("/api/auth/me");
+      if (initial && current === sessionGeneration() && (res.status === 503 || res.status === 429)) {
+        setBusyServer(true);
+      }
       if (res.status === 401) {
         return null;
       }
@@ -64,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const current = sessionGeneration();
-    fetchMe()
+    fetchMe(true)
       .then((me) => { if (current === sessionGeneration()) setUser(me); })
       .finally(() => setLoading(false));
   }, []);
@@ -82,6 +88,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     if (!res.ok) {
+      if (res.status === 503 || (res.status === 429 && !res.headers.get("content-type")?.includes("json"))) {
+        throw new Error("Servidor ocupado. Aguarde um pouco e tente entrar novamente.");
+      }
       const err = await res.json().catch(() => ({ detail: res.statusText }));
       throw new Error(
         err.detail || "Não foi possível autenticar no Virtual2. Confira seu usuário e senha institucionais."
@@ -117,7 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, busyServer, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

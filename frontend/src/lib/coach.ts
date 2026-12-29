@@ -62,11 +62,14 @@ export function failure(status: number, retry: string | null) {
   return messages[status] || "Não foi possível carregar os dados. Tente novamente.";
 }
 
+export class CoachUnavailable extends Error {}
+
 async function request<T>(path: string, method = "GET"): Promise<T> {
   const { sessionFetch } = await import("./api");
   const response = await sessionFetch("/api/" + path, {
     credentials: "include", method, cache: "no-store",
   }).catch(() => null);
+  if (response?.status === 404 && path === "risk/summary") throw new CoachUnavailable();
   if (!response?.ok) throw new Error(failure(response?.status ?? 0, response?.headers.get("Retry-After") ?? null));
   return response.json();
 }

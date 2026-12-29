@@ -1,7 +1,7 @@
 "use client";
 
 import { useActivities } from "@/hooks/use-activities";
-import { coach, type Risk } from "@/lib/coach";
+import { coach, CoachUnavailable, type Risk } from "@/lib/coach";
 import { Risks } from "../activities/RiskBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -109,23 +109,34 @@ export default function Dashboard() {
 
   const [risks, setRisks] = useState(new Map<string, Risk>());
   const [riskError, setRiskError] = useState("");
+  const [legacy, setLegacy] = useState<boolean>();
   useEffect(() => {
     let active = true;
-    coach.risks().then(data => { if (active) setRisks(data); })
-      .catch(error => { if (active) setRiskError(error.message); });
+    // O servidor anterior ao treinador também precede a exportação de prazos.
+    // Uma falha transitória não identifica uma versão antiga.
+    coach.risks().then(data => {
+      if (!active) return;
+      setRisks(data);
+      setLegacy(false);
+    }).catch(error => {
+      if (!active) return;
+      const missing = error instanceof CoachUnavailable;
+      setLegacy(missing);
+      if (!missing) setRiskError(error.message);
+    });
     return () => { active = false; };
   }, []);
 
   const viewMap: Record<ViewType, React.ReactNode> = {
     home: (
-      <DashboardHome riskError={riskError} target={target} setTarget={setTarget} list={list}
+      <DashboardHome legacy={legacy} riskError={riskError} target={target} setTarget={setTarget} list={list}
         onNavigate={handleNavigate}
         startStudy={start => handleNavigate("estudo", start)}
         openChat={openChat}
         openActivity={openActivityModal}
       />
     ),
-    atividades: <ActivitiesView list={list} focusSearch={focusSearch} openActivity={openActivityModal} />,
+    atividades: <ActivitiesView canExport={legacy === false} list={list} focusSearch={focusSearch} openActivity={openActivityModal} />,
     cursos: <CoursesView openChat={openChat} />,
     chat: <ChatView initialPrompt={chatInitialPrompt} initialCourseId={chatInitialCourseId} />,
     estudo: <StudyToolsView initial={studyStart} />,
@@ -168,6 +179,7 @@ export default function Dashboard() {
       {selectedActivityId && (
         <ActivityModal
           key={selectedActivityId}
+          canAnalyze={legacy === false}
           preview={preview}
           activityId={selectedActivityId}
           onClose={() => setSelectedActivityId(null)}

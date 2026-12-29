@@ -98,7 +98,13 @@ export default function SettingsView() {
         quiet_end: prefs.quiet_end || quietDefaults.quiet_end,
       };
       await notificationsApi.updateSettings(settings);
-      setPrefs({...prefs, ...settings});
+      // A API antiga confirma o PUT mesmo quando não persiste o JSON.
+      const saved = await notificationsApi.getSettings();
+      if (Object.entries(settings).some(([key, value]) => saved[key] !== value)) {
+        setState("Falha ao confirmar os avisos. O servidor não manteve as alterações. Suas escolhas continuam nesta tela.");
+        return;
+      }
+      setPrefs(saved);
       setState("Preferências salvas.");
     } catch {setState("Falha ao salvar. Revise as opções e tente novamente.");}
   }

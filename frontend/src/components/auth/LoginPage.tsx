@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useOffline } from "@/hooks/use-offline";
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, busyServer } = useAuth();
   const offline = useOffline();
   const username = useRef<HTMLInputElement>(null);
   const password = useRef<HTMLInputElement>(null);
@@ -51,7 +51,11 @@ export default function LoginPage() {
         </div>
       </div>
       <div className="login-form">
-        <form onSubmit={submit} noValidate onInput={() => setError("")}
+        {busyServer ? <div className="space-y-5">
+          <h1>Servidor ocupado</h1>
+          <p role="status" className="text-grafite">Não foi possível verificar sua sessão. Aguarde um pouco antes de tentar novamente.</p>
+          <button className="primary w-full" onClick={() => window.location.reload()}>Tentar novamente</button>
+        </div> : <form onSubmit={submit} noValidate onInput={() => setError("")}
           className="space-y-5">
           <div><h1>Entrar no Virtual2</h1>
           <p className="mt-2 text-grafite">Use sua conta do IFNMG para acompanhar as atividades e os prazos das suas disciplinas.</p></div>
@@ -72,7 +76,7 @@ export default function LoginPage() {
           {(offline || error) && <p role="alert">{offline ? "Sem conexão. Reconecte-se para entrar." : error}</p>}
           <button type="submit" disabled={loading || offline} aria-live="polite"
             className="primary w-full">{loading ? "Entrando…" : "Entrar"} <ArrowRight size={18}/></button>
-        </form>
+        </form>}
         <a className="action mt-4 gap-2" href="https://virtual2.ifnmg.edu.br/">Acessar o portal Virtual2 <ArrowUpRight size={16} /></a>
       </div>
     </main>
