@@ -38,3 +38,8 @@ build/
 .env*
 .npm/
 node-compile-cache/
+
+# Cache local do npm e do Next.js
+/frontend/.next-cache/
+/frontend/.npm-cache/
+/frontend/.npm-local/
