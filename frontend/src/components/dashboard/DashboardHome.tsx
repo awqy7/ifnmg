@@ -7,10 +7,10 @@ import { memo, useContext, useCallback, useEffect, useMemo, useState, useRef } f
 import { ViewType } from "./Dashboard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSync } from "@/contexts/SyncContext";
-import { Activity, sortActivities, dailyPlan, deadline } from "@/lib/activity-order";
+import { Activity, sortActivities, dailyPlan, deadline, weekly } from "@/lib/activity-order";
 import { Risks, RiskBadge } from "../activities/RiskBadge";
 import type { Week } from "@/lib/coach";
-import { ActivityRow, Badge, fullDate } from "../activities/ActivityRow";
+import { ActivityRow, fullDate } from "../activities/ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
 import { DeadlineClock } from "./DeadlineClock";
 import { Almanac } from "../layout/Almanac";
@@ -19,7 +19,7 @@ import { briefingApi, dashboardApi } from "@/lib/api";
 import Markdown from "@/components/Markdown";
 
 import type { useActivities } from "@/hooks/use-activities";
-import { weekly } from "@/lib/daily";
+import { ActivityJournal } from "../activities/Journal";
 
 interface DashboardHomeProps {
   riskError: string;
@@ -104,8 +104,35 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
   const [week, setWeek] = useState<Week>();
   const risks = useContext(Risks);
   const items = list.received ? list.activities : pendingActivities;
-  const plan = useMemo(() => dailyPlan(items, risks, week), [items, risks, week]);
-  const { pending, late, focus, next } = plan;
+  const [date, setDate] = useState(() => new Date());
+  const { pending, late, focus, next, upcoming } = useMemo(
+    () => dailyPlan(items, risks, week, date), [items, risks, week, date],
+  );
+  const due = deadline(focus?.due_date);
+  const nextDue = deadline(next?.due_date);
+
+  // O relógio, a prioridade e o calendário precisam virar juntos, inclusive ao reabrir a aba.
+  useEffect(() => {
+    let timer: number;
+    function refresh() {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const now = Date.now();
+      setDate(new Date(now));
+      const elapsed = now - due;
+      const minute = Number.isFinite(due)
+        ? (elapsed > 0 ? 60_000 - elapsed % 60_000 : -elapsed % 60_000 || 1000)
+        : 60_000;
+      const midnight = new Date(now).setHours(24,0,0,0);
+      timer = window.setTimeout(refresh, Math.min(minute, midnight - now, nextDue > now ? nextDue - now : Infinity) + 10);
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [due, nextDue]);
   const [seen, setSeen] = useState<boolean>();
   const heading = useRef<HTMLHeadingElement>(null);
   const key = user && "ifnmg:welcome:" + user.id; // localStorage is scoped to the server origin.
@@ -128,50 +155,62 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
     heading.current?.focus();
   }
 
-  const date = new Date();
-  const due = deadline(focus?.due_date);
+  const hour = date.getHours();
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   return (
     <div className="journal front-page">
       {seen && ready && <div className="greeting">
-        <p>Olá{user?.name?.trim() ? ", " + user.name.trim().split(/\s+/)[0] : ""}!</p>
+        <p>{greeting}{user?.name?.trim() ? ", " + user.name.trim().split(/\s+/)[0] : ""}.</p>
         <time dateTime={date.toISOString()}><CalendarDays size={17} aria-hidden/>
           {date.toLocaleDateString("pt-BR", { weekday: "long", day:"numeric", month:"long" })}
         </time>
       </div>}
-      <div className={seen ? "cover" : "cover welcome"}>
-      {seen && ready && Number.isFinite(due) ? <DeadlineClock due={due} /> : <Almanac />}
-      <div className="cover-copy">
-      <h1 ref={heading} tabIndex={-1} className={seen && ready ? "headline" : "mb-5"}>
-        {!ready ? "Agenda de hoje" : !seen ? "Seu dia em 3 números" :
-          focus ? <><em>Comece hoje</em> {focus.title}</> : "Nenhuma atividade em aberto."}
-      </h1>
-      {waiting && <p role="status">Atualizando atividades e prazos…</p>}
-      {(offline || (!list.received && list.error && dataError)) && <p role="alert">
-        {offline ? "Sem conexão. Reconecte-se para atualizar os prazos." : "Não foi possível atualizar as atividades."}
-        <button className="action" disabled={offline || list.loading} onClick={list.loadActivities}>Tentar novamente</button>
-      </p>}
-      {ready && <>
-        {!seen && <dl className="first-day mb-6 flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
-          <div><dt>Pendentes</dt><dd className="text-xl font-bold">{pending}</dd></div>
-          <div><dt>Atrasadas</dt><dd className="text-xl font-bold">{late}</dd></div>
-          <div><dt>Próximo prazo</dt><dd className="font-bold">{next ? fullDate(next.due_date) : "Nenhum agendado"}</dd></div>
-        </dl>}
-        <Priority showTitle={!seen} item={focus} open={openActivity} />
-        {!seen && <button className="action gap-2" onClick={finish}>Ver minha agenda <ArrowRight size={17}/></button>}
-      </>}
-      </div>
+      <div className={seen && ready && focus ? "cover priority" : "cover welcome"}>
+        {seen && ready && Number.isFinite(due) ? <DeadlineClock due={due} now={+date} /> : <Almanac />}
+        <div className="cover-copy">
+          {seen && ready && focus && <DeadlineLabel due={due} today={date} late={focus.status === "late"} />}
+          <h1 ref={heading} tabIndex={-1} className={seen && ready ? "headline" : "mb-5"}>
+            {!ready ? "Agenda de hoje" : !seen ? "Seu dia em 3 números" :
+              focus ? focus.title : "Nenhuma atividade em aberto."}
+          </h1>
+          {waiting && <p role="status">Atualizando atividades e prazos…</p>}
+          {(offline || (!list.received && list.error && dataError)) && <p role="alert">
+            {offline ? "Sem conexão. Reconecte-se para atualizar os prazos." : "Não foi possível atualizar as atividades."}
+            <button className="action" disabled={offline || list.loading} onClick={list.loadActivities}>Tentar novamente</button>
+          </p>}
+          {ready && !seen && <dl className="first-day mb-6 flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
+            <div><dt>Pendentes</dt><dd>{pending}</dd></div>
+            <div><dt>Atrasadas</dt><dd>{late}</dd></div>
+            <div><dt>Próximo prazo</dt><dd>{next ? fullDate(next.due_date) : "Nenhum agendado"}</dd></div>
+          </dl>}
+        </div>
+        {ready && focus && <article className="lead">
+          {!seen && <h2>{focus.title}</h2>}
+          <div className="lead-meta">
+            <p><BookOpen size={16} aria-hidden/>{focus.course_name || "Disciplina IFNMG"}</p>
+            <RiskBadge id={focus.id} />
+          </div>
+          {(!Number.isFinite(due) || (!seen && focus !== next)) &&
+            <p className="lead-time"><Clock3 size={16} aria-hidden/>{fullDate(focus.due_date)}</p>}
+          {seen && <ActivityJournal id={focus.id} nextStep />}
+          <button className="primary" onClick={() => openActivity(focus.id, focus)}>
+            Abrir atividade <ArrowRight size={17} aria-hidden/>
+          </button>
+        </article>}
+        {ready && !seen && <button className="action gap-2" onClick={finish}>Ver minha agenda <ArrowRight size={17}/></button>}
+        {ready && seen && !focus && <button className="primary" onClick={()=>onNavigate("estudo")}>Ir para estudos <ArrowRight size={17}/></button>}
       </div>
       {ready && seen && <div className="columns-plan">
         <section className="upcoming">
           <div className="agenda-title">
-            <h2><ListChecks size={23} aria-hidden />Outros prazos</h2>
+            <h2><ListChecks size={22} aria-hidden />Na sequência</h2>
             <button className="action" aria-label="Ver todas as atividades" onClick={() => onNavigate("atividades")}>
               Ver todas <ArrowRight size={16}/>
             </button>
           </div>
-          {plan.groups.flatMap(group => group.rows).map(item =>
-            <ActivityRow key={item.id} item={item} open={openActivity} />)}
-          {!plan.groups.some(group=>group.rows.length > 0) &&
+          {upcoming.map(item =>
+            <ActivityRow key={item.id} item={item} today={date} open={openActivity} />)}
+          {!upcoming.length &&
             <p className="text-grafite">Nenhum outro prazo em aberto.</p>}
         </section>
         {list.received ? <WeekOverview today={date} items={list.activities} open={openActivity} /> :
@@ -192,7 +231,7 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
       {dataError && <p role="alert">{dataError} {received && "Consulta de " + received}
         <button className="action" disabled={offline || loadingBriefing} onClick={loadData}>Tentar novamente</button>
       </p>}
-      <WeeklyGoal target={target} setTarget={setTarget} list={list} />
+      <WeeklyGoal target={target} setTarget={setTarget} list={list} today={new Date(date).setHours(0,0,0,0)} />
       <WeekPlan onWeek={setWeek} open={openActivity} />
       {received && <>
         <section>
@@ -239,22 +278,27 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
   );
 }
 
-const Priority = memo(function Priority({ item, open, showTitle }: {
-  showTitle: boolean;
-  item?: Activity; open: DashboardHomeProps["openActivity"];
-}) {
-  if (!item) return showTitle ? <p>Nenhuma atividade em aberto.</p> : null;
-  return <article className="lead">
-    <p className="flex items-center gap-2 text-grafite"><BookOpen size={16} className="shrink-0" />{item.course_name || "Disciplina IFNMG"}</p>
-    {showTitle && <h2>{item.title}</h2>}
-    <p className="flex items-center gap-2 font-mono text-sm tabular-nums"><Clock3 size={16} className="shrink-0" />{fullDate(item.due_date)}</p>
-    <Badge status={item.status} /><RiskBadge id={item.id} />
-    <div className="mt-4"><button className="primary" onClick={() => open(item.id, item)}>Abrir atividade <ArrowRight size={17}/></button></div>
-  </article>;
-});
+function DeadlineLabel({ due, today, late }: { due: number; today: Date; late: boolean }) {
+  if (!Number.isFinite(due)) return <p className={late ? "due-label overdue" : "due-label"}>{late ? "Em atraso" : "Em foco"}</p>;
+  const end = new Date(due);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+  const day = end.toDateString() === today.toDateString() ? "hoje"
+    : end.toDateString() === tomorrow.toDateString() ? "amanhã"
+    : "em " + end.toLocaleDateString("pt-BR", {
+      day: "numeric", month: "short", year: end.getFullYear() !== today.getFullYear() ? "numeric" : undefined,
+    });
+  const hour = end.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"});
+  const past = due < +today;
+  return <p className={past ? "due-label overdue" : "due-label"}>
+    <Clock3 size={16} aria-hidden/>
+    <time dateTime={end.toISOString()} title={fullDate(end.toISOString())}>
+      {past ? "Venceu" : "Vence"} {day} às {hour}
+    </time>
+  </p>;
+}
 
-const WeeklyGoal = memo(function WeeklyGoal({ list, target, setTarget }: Pick<DashboardHomeProps, "list" | "target" | "setTarget">) {
-  const today = new Date().setHours(0, 0, 0, 0);
+const WeeklyGoal = memo(function WeeklyGoal({ list, target, setTarget, today }: Pick<DashboardHomeProps, "list" | "target" | "setTarget"> & { today: number }) {
   const { total, done, goal } = useMemo(
     () => weekly(list.activities, new Date(today), Number(target)),
     [list.activities, today, target],

@@ -4,12 +4,13 @@ A tela inicial responde a duas perguntas. Qual atividade precisa de atenção e 
 
 ## Sistema visual
 
-- Preto puro no fundo, superfícies em cinza `#171718` e `#242425`, texto principal `#F5F5F7` e verde bem claro `#BAFFC4`. O verde destaca a ação principal, a navegação ativa e o prazo. A interface usa texto e ícones para distinguir estados. O tema claro usa um verde mais escuro para leitura sobre fundo claro. As escolhas Claro, Escuro e Sistema continuam disponíveis em Ajustes.
+- O fundo preto `#090B0A` combina com as superfícies cinza `#151816` e `#222623`. O texto principal usa `#F4F6F4`. O verde claro `#B6F8C3` destaca a ação principal, a navegação ativa, a seleção do calendário e o tempo que resta. Um prazo vencido usa texto explícito e o anel fica vazio. A interface usa texto e ícones para distinguir estados. O tema claro usa um verde mais escuro para leitura sobre fundo claro. As escolhas Claro, Escuro e Sistema continuam disponíveis em Ajustes.
 - O Safari usa a família do sistema e a variante arredondada nos números do mostrador quando disponível. Nos demais navegadores, Inter variável é fornecida no pacote. Os títulos usam pesos entre 675 e 720. O app não distribui a fonte da Apple.
-- A malha de espaçamento usa passos de 4 e 8 pixels. As listas agrupam linhas com divisórias. Os cantos vão de 14 px nos campos a 32 px no destaque principal. As ações de navegação e do calendário reservam pelo menos 44 por 44 pixels CSS. A barra inferior tem espaço próprio e considera a área de gestos. No desktop a navegação lateral pode ser recolhida.
-- O anel mede as últimas 24 horas. Acima desse intervalo, fica completo e o texto informa dias e horas. Um prazo vencido aparece como “Em atraso”. Uma data ausente ou inválida deixa o mostrador fora da tela. O cálculo usa o relógio do dispositivo e pausa as atualizações quando a aba é ocultada. Ele não altera a situação oficial da entrega.
-- A data destacada no calendário é hoje. Pontos indicam atividades com prazo. Toque num dia para consultar as atividades, inclusive as concluídas. Toque novamente ou use o botão de fechar para retornar ao progresso. A meta configurável permanece em Ver mais. O calendário usa o fuso local do aparelho. Os horários de silêncio são de Brasília.
-- Ctrl ou Cmd com K abre a busca. O foco visível, o movimento reduzido e a navegação por teclado fazem parte do contrato de uso. A prioridade continua em `src/lib/activity-order.ts`.
+- A malha de espaçamento usa passos de 4 e 8 pixels. As listas agrupam linhas com divisórias. Os cantos vão de 14 px nos campos a 28 px no destaque principal. As ações de navegação e do calendário reservam pelo menos 44 por 44 pixels CSS. A barra inferior tem espaço próprio e considera a área de gestos. No desktop a navegação lateral pode ser recolhida.
+- O anel mede as últimas 24 horas. Acima desse intervalo, fica completo e o texto informa dias e horas. Um prazo vencido aparece como “Em atraso”. Uma data ausente ou inválida deixa o mostrador fora da tela. A saudação, a prioridade, o mostrador, a lista e o calendário usam o relógio local. A agenda pausa as atualizações quando a aba é ocultada e recalcula ao voltar. A situação oficial da entrega permanece sob controle do Virtual2.
+- O calendário destaca o dia atual em cinza e a seleção em verde. Ao fechar os detalhes, o foco volta para o dia selecionado. Pontos indicam atividades com prazo. Toque num dia para consultar as atividades, inclusive as concluídas. Toque novamente ou use o botão de fechar para retornar ao progresso. A meta configurável permanece em Ver mais. O calendário usa o fuso local do aparelho. Os horários de silêncio são de Brasília.
+- A agenda mostra o primeiro item ainda aberto da checklist da atividade prioritária. Uma alteração salva no aparelho atualiza a prévia ao fechar a ficha. A lista “Na sequência” mostra até três outras atividades e dá espaço ao próximo prazo válido mesmo se houver vários atrasos. Quando tudo estiver resolvido, há um atalho para Estudos.
+- Na tela Atividades a busca vem antes dos filtros de disciplina e situação. Ctrl ou Cmd com K abre a busca. O foco visível, o movimento reduzido e a navegação por teclado fazem parte do contrato de uso. A prioridade continua em `src/lib/activity-order.ts`.
 
 ## Referências
 
@@ -34,7 +35,7 @@ export IFNMG_URL=http://127.0.0.1:3420
 for script in tests/*_smoke.py; do python3 "$script" || exit 1; done
 ```
 
-O teste `deadline_smoke.py` avança o relógio do navegador até a virada de um prazo e verifica o tratamento de datas ausentes e inválidas. Os outros cenários cobrem a primeira visita, agenda vazia, teclado, modal e confirmação, busca, filtros, materiais, troca de tema, avisos, textos longos e recuperação de erro. A entrega real no Virtual2, notificações externas e instalação em iPhone precisam de validação separada.
+O teste `deadline_smoke.py` avança o relógio do navegador até o vencimento e a mudança de dia. Confere o primeiro passo pendente, o calendário, a indicação de hoje nas linhas de atividades e o tratamento de datas ausentes e inválidas. Os outros cenários cobrem a primeira visita, agenda vazia, teclado, modal e confirmação, busca, filtros, materiais, troca de tema, avisos, textos longos e recuperação de erro. A entrega real no Virtual2, notificações externas e instalação em iPhone precisam de validação separada.
 
 ## Perfis de iPhone
 

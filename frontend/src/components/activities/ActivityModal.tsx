@@ -167,7 +167,6 @@ export default function ActivityModal({
             : "Pendente",
       }));
       setShowCompletionDialog(false);
-      window.dispatchEvent(new CustomEvent("activity-status-changed"));
       window.dispatchEvent(new CustomEvent("data-refresh"));
     } catch (err) {
       setStatusError(
@@ -196,7 +195,6 @@ export default function ActivityModal({
         status_text: "Enviado para avaliação",
       }));
       setShowSubmissionDialog(false);
-      window.dispatchEvent(new CustomEvent("activity-status-changed"));
       window.dispatchEvent(new CustomEvent("data-refresh"));
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : "Falha ao enviar atividade ao Virtual2.");

@@ -4,29 +4,40 @@ import { memo, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { journalKey, readJournal, saveJournal, toggle, type Journal } from "@/lib/daily";
 
-export const ActivityJournal = memo(function ActivityJournal({ id, compact }: { id: string; compact?: boolean }) {
+interface JournalProps {
+  id: string;
+  compact?: boolean;
+  nextStep?: boolean;
+}
+
+export const ActivityJournal = memo(function ActivityJournal({ id, compact, nextStep }: JournalProps) {
   const { user } = useAuth();
   if (!user || typeof window === "undefined") return null;
   const storageKey = journalKey(location.origin, user.id, id);
-  return <Content key={storageKey} storageKey={storageKey} compact={compact} />;
+  return <Content key={storageKey} storageKey={storageKey} compact={compact} nextStep={nextStep} />;
 });
 
-function Content({ storageKey, compact }: { storageKey: string; compact?: boolean }) {
+function Content({ storageKey, compact, nextStep }: Omit<JournalProps, "id"> & { storageKey: string }) {
   const [data, setData] = useState(() => readJournal(storageKey));
   const [failed, setFailed] = useState(false);
   const { items, note } = data;
   useEffect(() => {
-    if (!compact) return;
+    if (!compact && !nextStep) return;
     const refresh = () => setData(readJournal(storageKey));
     window.addEventListener(storageKey, refresh);
     return () => window.removeEventListener(storageKey, refresh);
-  }, [compact, storageKey]);
+  }, [compact, nextStep, storageKey]);
 
   function update(next: Journal) {
     setData(next);
     const saved = saveJournal(storageKey, next);
     setFailed(!saved);
     if (saved) window.dispatchEvent(new Event(storageKey));
+  }
+
+  if (nextStep) {
+    const step = items.find(item => !item.done);
+    return step ? <p className="next-step"><strong>Próximo passo</strong> {step.text}</p> : null;
   }
 
   if (compact) return <small className="text-campus tabular-nums">

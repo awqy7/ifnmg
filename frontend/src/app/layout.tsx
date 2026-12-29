@@ -7,7 +7,7 @@ import { Toaster } from "sonner";
 import PwaRegistrar from "@/components/PwaRegistrar";
 
 export const viewport: Viewport = {
-  themeColor: "#000000",
+  themeColor: "#090B0A",
   viewportFit: "cover",
 };
 

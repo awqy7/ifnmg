@@ -48,14 +48,29 @@ export function dailyPlan(items: Activity[], risks: Map<string, Risk>, week?: We
   // Preserve the existing ordering for ties. Already actionable tasks share priority.
   const priority = (a: Activity) => Math.max(now.getTime(), start(a));
   const [focus, ...rest] = open.sort((a,b) => priority(a) - priority(b) || risk(b) - risk(a));
-  const tomorrow = new Date(now).setHours(24,0,0,0);
-  const monday = new Date(now).setHours(24 * (8 - (now.getDay() || 7)),0,0,0);
-  const group = (a: Activity) => due(a) < tomorrow ? "Hoje" : due(a) < monday ? "Esta semana" : "Depois";
-  const next = open.filter(a => due(a) >= now.getTime()).sort((a,b) => due(a) - due(b))[0];
-  const upcoming = rest.sort((a,b) => due(a) - due(b)).slice(0,3);
-  return { focus, next, groups: ["Hoje", "Esta semana", "Depois"].map(label => ({ label, rows: upcoming.filter(a => group(a) === label) })),
-    pending: open.filter(a => a.status === "pending").length,
-    late: open.filter(a => a.status === "late").length };
+  const upcoming = rest.sort((a,b) => due(a) - due(b));
+  const hasTime = (a: Activity) => Number.isFinite(due(a)) && due(a) > +now && a.status !== "late";
+  // Mesmo com uma fila de atrasos, mostre a próxima entrega que ainda está no prazo.
+  const future = upcoming.findIndex(hasTime);
+  if (future > 0) upcoming.unshift(...upcoming.splice(future, 1));
+  const scheduled = future < 0 ? undefined : upcoming[0];
+  const next = focus && hasTime(focus) && (!scheduled || due(focus) <= due(scheduled)) ? focus : scheduled;
+  const late = open.filter(a => a.status === "late" || due(a) < +now).length;
+  return { focus, next, upcoming: upcoming.slice(0,3), pending: open.length - late, late };
+}
+
+export function weekly(items: Activity[], now: Date, target?: number) {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
+  const week = items.filter(a => {
+    const date = deadline(a.due_date);
+    return date >= +start && date < +end;
+  });
+  return { total: week.length, done: week.filter(a => a.status === "submitted" || a.status === "manual_completed").length,
+    goal: target && Number.isInteger(target) && target > 0 ? Math.min(target, week.length) : week.length };
 }
 
 // A escala visual cobre as últimas 24 horas. O texto cobre qualquer prazo.

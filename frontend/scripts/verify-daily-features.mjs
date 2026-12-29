@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { filterActivities, weekly, toggle, journalKey, readJournal, saveJournal } from "../src/lib/daily.ts";
+import { weekly } from "../src/lib/activity-order.ts";
+import { filterActivities, toggle, journalKey, readJournal, saveJournal } from "../src/lib/daily.ts";
 
 const items = ["submitted", "pending", "manual_completed", "closed"].map((status, i) => ({
   title: "Química", course_name: i ? "Física" : "Biologia", status,
@@ -15,6 +16,7 @@ assert.deepEqual(weekly([], now), {total:0, done:0, goal:0});
 assert.deepEqual(weekly([...items, {due_date:null}, {due_date:new Date(2026,11,28).toISOString()}], now),
   {total:4, done:2, goal:4});
 assert.deepEqual(weekly(items, now, 1), {total:4, done:2, goal:1});
+assert.equal(weekly([{due_date:"2026-02-30T12:00:00Z"}],new Date(2026,2,2)).total,0);
 const map = new Map();
 const storage = {getItem:key => map.get(key), setItem:(key,value) => map.set(key,value)};
 const key = journalKey("a", 1, "x");

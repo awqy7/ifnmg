@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CalendarDays, CheckCircle2, X } from "lucide-react";
-import { Activity, deadline } from "@/lib/activity-order";
-import { weekly } from "@/lib/daily";
+import { Activity, deadline, weekly } from "@/lib/activity-order";
 import { ActivityRow } from "../activities/ActivityRow";
 
 const labels = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
@@ -12,6 +11,7 @@ export function WeekOverview({ items, today, open }: {
   today: Date;
   open: (id: string, item: Activity) => void;
 }) {
+  const selectedButton = useRef<HTMLButtonElement>(null);
   const [chosen, setChosen] = useState<number>();
   const { total, done } = weekly(items, today);
   const current = (today.getDay() + 6) % 7;
@@ -32,7 +32,7 @@ export function WeekOverview({ items, today, open }: {
       <h2><CalendarDays size={21} aria-hidden />Esta semana</h2>
       <div className="week-days">
         {days.map(({date, label, rows}, index) =>
-          <button key={+date} aria-pressed={+date === chosen}
+          <button ref={+date === chosen ? selectedButton : undefined} key={+date} aria-pressed={+date === chosen}
             aria-current={index === current ? "date" : undefined}
             title={dayLabel.format(date)}
             onClick={() => setChosen(+date === chosen ? undefined : +date)}>
@@ -44,9 +44,9 @@ export function WeekOverview({ items, today, open }: {
       {selected ? <div className="day-selection">
         <div className="flex items-center justify-between gap-2">
           <strong>{dayLabel.format(selected.date)}</strong>
-          <button className="action justify-center" onClick={()=>setChosen(undefined)} aria-label="Fechar dia"><X size={18} /></button>
+          <button className="action justify-center" onClick={()=>{selectedButton.current?.focus(); setChosen(undefined);}} aria-label="Fechar dia"><X size={18} /></button>
         </div>
-        {selected.rows.map(item=><ActivityRow key={item.id} item={item} open={open}/>)}
+        {selected.rows.map(item=><ActivityRow key={item.id} item={item} today={today} open={open}/>)}
         {!selected.rows.length && <p role="status">Nenhum prazo neste dia.</p>}
       </div> : total > 0 ?
         <div className="week-progress">

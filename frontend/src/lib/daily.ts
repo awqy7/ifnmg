@@ -10,20 +10,6 @@ export function filterActivities(items: Activity[], query: string, course = "", 
     (!term || [a.title, a.course_name, a.description, a.type].some(v => normalize(v ?? "").includes(term))));
 }
 
-export function weekly(items: Activity[], now: Date, target?: number) {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - (start.getDay() + 6) % 7);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 7);
-  const week = items.filter(a => {
-    const date = Date.parse(a.due_date || "");
-    return date >= +start && date < +end;
-  });
-  return { total: week.length, done: week.filter(completed).length,
-    goal: target && Number.isInteger(target) && target > 0 ? Math.min(target, week.length) : week.length };
-}
-
 export type Journal = { note: string; items: { text: string; done: boolean }[] };
 export function toggle(data: Journal, index: number): Journal {
   return { ...data, items: data.items.map((item, i) => i === index ? {...item, done: !item.done} : item) };

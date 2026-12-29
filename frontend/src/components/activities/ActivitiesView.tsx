@@ -7,7 +7,7 @@ import { useOffline } from "@/hooks/use-offline";
 import { api, saveDownloadedFile } from "@/lib/api";
 import type { useActivities } from "@/hooks/use-activities";
 import { filterActivities } from "@/lib/daily";
-import { Download } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import { ActivityJournal } from "./Journal";
 
 interface ActivitiesViewProps {
@@ -67,7 +67,17 @@ export default function ActivitiesView({ openActivity, list, focusSearch }: Acti
       </button>
       </div>
       {exportError && <p role="alert">Não foi possível exportar os prazos. Tente novamente.</p>}
-      <div className="activity-filters mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="activity-filters">
+        <div className="activity-search">
+          <label className="sr-only" htmlFor="activity-search">Buscar atividades</label>
+          <Search size={18} aria-hidden/>
+          <input id="activity-search" ref={input} type="search" placeholder="Atividade ou disciplina"
+            onChange={e => {
+              const value = e.currentTarget.value;
+              window.clearTimeout(timer.current);
+              timer.current = window.setTimeout(() => setQuery(value), 200);
+            }} />
+        </div>
         <label>Disciplina
           <select value={course} onChange={e => setCourse(e.target.value)}>
             <option value="">Todas</option>
@@ -81,14 +91,6 @@ export default function ActivitiesView({ openActivity, list, focusSearch }: Acti
             <option value="done">Entregues e concluídas</option>
           </select>
         </label>
-        <div className="sm:col-span-2 xl:col-span-1"><label htmlFor="activity-search">Buscar</label>
-          <input id="activity-search" ref={input} type="search" placeholder="Título, disciplina, descrição ou tipo"
-            onChange={e => {
-              const value = e.currentTarget.value;
-              window.clearTimeout(timer.current);
-              timer.current = window.setTimeout(() => setQuery(value), 200);
-            }} />
-        </div>
       </div>
       <div className="my-3 flex flex-wrap items-center justify-between gap-2">
         <p role="status" aria-live="polite" className="text-grafite">{loading ? "Carregando atividades…" :

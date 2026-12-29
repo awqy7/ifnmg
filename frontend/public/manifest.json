@@ -8,8 +8,8 @@
   "lang": "pt-BR",
   "orientation": "any",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#090B0A",
+  "theme_color": "#090B0A",
   "icons": [
     {
       "src": "/icon.svg",

@@ -29,11 +29,9 @@ export function useActivities() {
     loadActivities();
     const invalidate = () => { request.current++; };
     const refresh = () => loadActivities();
-    window.addEventListener("activity-status-changed", refresh);
     window.addEventListener("data-refresh", refresh);
     return () => {
       invalidate();
-      window.removeEventListener("activity-status-changed", refresh);
       window.removeEventListener("data-refresh", refresh);
     };
   }, []);

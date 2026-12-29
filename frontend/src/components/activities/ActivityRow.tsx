@@ -30,13 +30,13 @@ export function fullDate(value: string | null) {
     : value ? "Data indisponível (" + value + ")" : "Sem prazo";
 }
 
-export const ActivityRow = memo(function ActivityRow({ item, focus, open }: {
-  item: Activity; focus?: boolean; open: (id: string, item: Activity) => void;
+export const ActivityRow = memo(function ActivityRow({ item, focus, open, today = new Date() }: {
+  item: Activity; focus?: boolean; today?: Date; open: (id: string, item: Activity) => void;
 }) {
   const descriptionId = useId();
   const date = new Date(deadline(item.due_date));
   const hasDate = Number.isFinite(date.getTime());
-  const today = hasDate && date.toDateString() === new Date().toDateString();
+  const isToday = hasDate && date.toDateString() === today.toDateString();
   const course = item.course_name || "Disciplina IFNMG";
   const absolute = fullDate(item.due_date);
   const group = item.is_group_activity ? "Em grupo" : "";
@@ -48,10 +48,10 @@ export const ActivityRow = memo(function ActivityRow({ item, focus, open }: {
       <span className="deadline">
         {hasDate ? <>
           <span hidden id={descriptionId}>{absolute}</span>
-          {today && <span className="today">Hoje</span>}
           <strong>{shortTime.format(date)}</strong>
-          {!today && <span>{date.getDate()} {shortMonth.format(date).replace(".", "")}</span>}
-          {date.getFullYear() !== new Date().getFullYear() && <span>{date.getFullYear()}</span>}
+          {isToday ? <span className="today">Hoje</span>
+            : <span>{date.getDate()} {shortMonth.format(date).replace(".", "")}</span>}
+          {date.getFullYear() !== today.getFullYear() && <span>{date.getFullYear()}</span>}
         </> : absolute}
       </span>
       <span className="min-w-0">
