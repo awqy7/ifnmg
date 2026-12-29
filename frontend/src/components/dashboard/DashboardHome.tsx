@@ -14,7 +14,7 @@ import { ActivityRow, fullDate, statusLabel } from "../activities/ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
 import { DeadlineClock } from "./DeadlineClock";
 import { Almanac } from "../layout/Almanac";
-import { CalendarDays, ArrowRight, Clock3, BookOpen, ListChecks, MessageCircle, ChevronDown, FileText } from "lucide-react";
+import { CalendarDays, ArrowRight, ArrowUpRight, Clock3, Layers, ListChecks, MessageCircle, ChevronDown, FileText, ScanText } from "lucide-react";
 import { briefingApi, dashboardApi } from "@/lib/api";
 import Markdown from "@/components/Markdown";
 
@@ -169,7 +169,7 @@ export default function DashboardHome({ legacy, riskError, onNavigate, openChat,
             <Almanac />
             <div className="cover-copy">
               <div className="release">
-                <BookOpen size={17} aria-hidden/>
+                <Layers size={16} aria-hidden/>
                 {latest ? "Última atividade" : "Atividade em foco"}
               </div>
               <h1 ref={heading} tabIndex={-1} className="headline">{study.course_name}</h1>
@@ -183,7 +183,7 @@ export default function DashboardHome({ legacy, riskError, onNavigate, openChat,
                   : <span>{statusLabel(study.status)}</span>}
               </div>
               <button className="action" onClick={() => openActivity(study.id, study)}>
-                Abrir atividade <ArrowRight size={16} aria-hidden/>
+                Abrir atividade <ArrowUpRight size={16} aria-hidden/>
               </button>
             </div>
           </div>
@@ -287,7 +287,7 @@ function StudyBrief({ activity, startStudy, openChat }: {
   const excerpt = reading?.excerpt !== description ? reading?.excerpt : "";
   const text = [[subject, title].filter(Boolean).join(" · "), description, excerpt || reading?.title].filter(Boolean).join("\n\n");
   return <section className="study-brief" aria-labelledby="study-heading">
-    <h2 id="study-heading">O que estudar</h2>
+    <h2 id="study-heading"><ScanText size={21} aria-hidden/>O que estudar</h2>
     {subject && <h3>{subject}</h3>}
     {description && <p>{description}</p>}
     {reading && (excerpt || reading.title !== subject) &&

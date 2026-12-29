@@ -38,14 +38,24 @@ def verify(browser, device):
     fits(page)
     nav = page.locator(".bottom-links")
     expect(nav).to_be_visible()
-    assert (
-        page.locator("main").bounding_box()["y"]
-        + page.locator("main").bounding_box()["height"]
-        <= nav.bounding_box()["y"] + 1
-    )
+    main = page.locator("main")
+    bar = nav.bounding_box()
+    assert main.evaluate("m => Math.abs(m.getBoundingClientRect().bottom - innerHeight) <= 1")
+    assert nav.evaluate("""n => {
+        const style = getComputedStyle(n);
+        return style.position === "fixed" &&
+            (style.backdropFilter || style.webkitBackdropFilter).includes('blur');
+    }""")
     expect(page.locator(".study-brief")).to_contain_text("Ciclo da água")
     expect(page.locator(".week-days")).to_be_hidden()
-    page.get_by_text("Agenda e prazos", exact=True).tap()
+    agenda = page.get_by_text("Agenda e prazos", exact=True)
+    agenda.evaluate("el => el.scrollIntoView({block:'center'})")
+    agenda.tap()
+    main.evaluate("m => m.scrollTop = m.scrollHeight")
+    assert main.evaluate("m => m.scrollTop > 0")
+    assert nav.bounding_box() == bar
+    last = page.get_by_text("Plano semanal e metas", exact=True).bounding_box()
+    assert last["y"] + last["height"] <= bar["y"]
     controls = page.locator(".bottom-links button, .week-days button, .lead button, .study-actions button")
     for control in controls.all():
         box = control.bounding_box()
@@ -60,6 +70,16 @@ def verify(browser, device):
     button(page, "Fechar atividade").tap()
     button(nav, "Atividades").tap()
     page.locator("#activity-search").wait_for()
+    selected = button(nav, "Atividades")
+    expect(selected).to_have_attribute("aria-current", "page")
+    expect(nav.locator(".nav-lens")).to_be_visible()
+    assert abs(nav.locator(".nav-lens").bounding_box()["x"] - selected.bounding_box()["x"]) < 1
+    button(nav, "Chat").tap()
+    message = page.get_by_label("Mensagem")
+    message.wait_for()
+    message.evaluate("el => el.scrollIntoView({block:'nearest'})")
+    box = message.bounding_box()
+    assert box["y"] + box["height"] <= bar["y"] + 1
     fits(page)
     assert not errors, errors
     context.close()

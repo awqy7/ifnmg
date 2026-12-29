@@ -42,6 +42,30 @@ export default function Dashboard() {
   const [chatInitialCourseId, setChatInitialCourseId] = useState<string | undefined>();
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+
+  // No Safari o teclado pode reduzir só a área visual, mantendo o layout inteiro.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const shell = shellRef.current;
+    if (!viewport || !shell) return;
+    let initialHeight = window.innerHeight;
+    const resize = () => {
+      const editing = mainRef.current?.contains(document.activeElement)
+        && document.activeElement?.matches("textarea,input:not([type=checkbox],[type=radio])");
+      if (!editing) initialHeight = window.innerHeight;
+      const keyboard = !!editing && viewport.scale === 1 && Math.max(initialHeight, window.innerHeight) - viewport.height > 100;
+      shell.classList.toggle("keyboard-open", keyboard);
+      if (keyboard) shell.style.setProperty("--visible-height", viewport.height + "px");
+      else shell.style.removeProperty("--visible-height");
+    };
+    viewport.addEventListener("resize", resize);
+    shell.addEventListener("focusout", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      shell.removeEventListener("focusout", resize);
+    };
+  }, []);
 
   useEffect(() => {
     const valid: ViewType[] = ["home", "atividades", "cursos", "chat", "estudo", "configuracoes"];
@@ -144,7 +168,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="shell flex h-dvh overflow-hidden">
+    <div ref={shellRef} className="shell flex h-dvh overflow-hidden">
       <Sidebar
         currentView={currentView}
         onNavigate={handleNavigate}

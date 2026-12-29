@@ -9,6 +9,7 @@ import PwaRegistrar from "@/components/PwaRegistrar";
 export const viewport: Viewport = {
   themeColor: "#090B0A",
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export const metadata: Metadata = {
