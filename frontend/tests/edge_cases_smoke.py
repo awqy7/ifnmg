@@ -18,9 +18,10 @@ def long_titles(page, width, height):
         route.fulfill(json=obj)
 
     page.route("**/api/activities?*", respond)
-    page.add_init_script('localStorage.setItem("ifnmg:welcome:mobile-test","1")')
+    # Compatibilidade com versões do servidor sem o campo latest_activity.
+    page.route("**/api/dashboard", lambda r: r.fulfill(json={}))
     page.reload()
-    page.locator(".headline", has_text="Atividade de recuperação").wait_for()
+    page.locator(".study-assignment", has_text="Atividade de recuperação").wait_for()
     fits(page)
     page.keyboard.press("Control+k")
     page.locator(".entry").first.wait_for()

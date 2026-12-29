@@ -32,7 +32,6 @@ def verify(browser, device):
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.route("**/api/**", respond)
     page.route_web_socket("**/ws**", lambda ws: None)
-    page.add_init_script('localStorage.setItem("ifnmg:welcome:mobile-test","1")')
     page.goto(URL)
     page.locator(".headline").wait_for()
     page.evaluate("document.fonts.ready")
@@ -44,7 +43,10 @@ def verify(browser, device):
         + page.locator("main").bounding_box()["height"]
         <= nav.bounding_box()["y"] + 1
     )
-    controls = page.locator(".bottom-links button, .week-days button, .lead button")
+    expect(page.locator(".study-brief")).to_contain_text("Ciclo da água")
+    expect(page.locator(".week-days")).to_be_hidden()
+    page.get_by_text("Agenda e prazos", exact=True).tap()
+    controls = page.locator(".bottom-links button, .week-days button, .lead button, .study-actions button")
     for control in controls.all():
         box = control.bounding_box()
         assert box["width"] >= 44 and box["height"] >= 44, box

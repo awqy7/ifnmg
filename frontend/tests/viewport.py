@@ -39,6 +39,13 @@ def api_response(url: str):
         return {"content": "Tudo pronto para estudar hoje."}
     if url.endswith("/api/dashboard"):
         return {
+            "latest_activity": dict(
+                api_response("/api/activities")[0],
+                opened_at="2026-12-27T16:00:00Z",
+                topic="Ciclo da água",
+                description="Compare as amostras da aula prática.",
+                reading={"title": "Roteiro", "excerpt": "Revise as fases da água."},
+            ),
             "briefing": {
                 "content": "Priorize a atividade de teste e reserve um bloco de estudo focado.",
                 "metrics": {"courses": 1, "pending": 1, "late": 0, "due_24h": 0},
@@ -204,15 +211,32 @@ def button(root, name):
 
 
 def home(page, width, height):
-    page.get_by_text("Seu dia em 3 números").wait_for()
+    expect(page.locator(".headline")).to_have_text("Disciplina de teste")
+    expect(page.locator(".study-assignment")).to_have_text("Atividade de teste responsivo")
+    expect(page.locator(".study-brief")).to_contain_text("Ciclo da água")
+    expect(page.locator(".study-reading")).to_contain_text("Revise as fases da água.")
+    expect(page.locator(".week-days")).to_be_hidden()
+    expect(page.get_by_text("Seu dia em 3 números")).to_have_count(0)
     button(page, "Abrir atividade").click()
     page.get_by_role("dialog").first.wait_for()
     page.keyboard.press("Escape")
-    button(page, "Ver minha agenda").click()
+    button(page, "Estudar agora").click()
+    expect(page.get_by_role("combobox", name="Disciplina", exact=True)).to_have_value("curso-mobile")
+    editor = page.get_by_label("Texto ou assunto")
+    expect(editor).to_be_visible()
+    assert "Compare as amostras" in editor.input_value()
+    assert "Revise as fases" in editor.input_value()
+    fits(page)
+    page.go_back()
+    button(page, "Perguntar ao tutor").click()
+    message = page.get_by_label("Mensagem")
+    expect(message).to_be_visible()
+    assert "Ciclo da água" in message.input_value()
+    assert "Atividade de teste responsivo" in message.input_value()
+    page.go_back()
     page.reload()
-    page.locator(".headline").wait_for()
-    expect(page.locator(".headline")).to_have_text("Atividade atrasada")
-    expect(page.locator(".due-label")).to_contain_text("Venceu")
+    page.get_by_text("Agenda e prazos", exact=True).click()
+    expect(page.locator(".upcoming .entry").first).to_contain_text("Atividade atrasada")
     days = page.locator(".week-days button")
     expect(days).to_have_count(7)
     expect(page.locator('.week-days [aria-current="date"]')).to_have_count(1)
@@ -226,7 +250,7 @@ def home(page, width, height):
     expect(days.first).to_have_attribute("aria-pressed", "false")
     expect(days.first).to_be_focused()
     assert not page.get_by_text("Sua semana", exact=True).is_visible()
-    page.locator("summary").first.click()
+    page.get_by_text("Plano semanal e metas", exact=True).click()
     page.get_by_text("Sua semana", exact=True).wait_for()
     fits(page)
     page.evaluate("document.fonts.ready")
@@ -241,6 +265,7 @@ def home(page, width, height):
 
     page.route("**/api/activities?*", failed_list)
     page.reload()
+    page.get_by_text("Agenda e prazos", exact=True).click()
     button(page, "Recarregar semana").wait_for()
     expect(page.locator(".week-days")).to_have_count(0)
     expect(page.locator(".week-progress")).to_have_count(0)
@@ -252,7 +277,24 @@ def home(page, width, height):
     page.route("**/api/activities?*", empty)
     button(page, "Recarregar semana").click()
     page.get_by_text("Nenhuma atividade em aberto.").wait_for()
+    page.route("**/api/dashboard", lambda r: r.fulfill(json=dict(latest_activity=None, pending_activities=[])))
+    page.reload()
+    expect(page.locator(".headline")).to_have_text("Nenhuma atividade disponível.")
     assert not button(page, "Abrir atividade").count()
+    fits(page)
+
+    # A sincronização deve atualizar a matéria mesmo com a agenda vazia.
+    snapshot = api_response("/api/dashboard")
+    snapshot["latest_activity"].update(
+        title="Leitura complementar", status="submitted", opened_at=None,
+        first_seen="2026-12-28T14:00:00Z", description="", reading=None, topic="",
+    )
+    page.route("**/api/dashboard", lambda r: r.fulfill(json=snapshot))
+    button(page, "Sincronizar com o Virtual2").click()
+    expect(page.locator(".study-assignment")).to_have_text("Leitura complementar")
+    expect(page.locator(".study-dates")).to_contain_text("Detectada")
+    expect(page.locator(".study-dates")).to_contain_text("Entregue")
+    expect(page.locator(".study-brief")).to_contain_text("Ainda não há enunciado")
     fits(page)
 
 
@@ -379,10 +421,6 @@ def run(viewports, test):
                 "**/api/**", lambda r: r.fulfill(json=api_response(r.request.url))
             )
             page.route_web_socket("**/ws**", lambda ws: None)
-            if test == navigation:
-                page.add_init_script(
-                    'localStorage.setItem("ifnmg:welcome:mobile-test","1")'
-                )
             page.goto(URL, wait_until="domcontentloaded")
             test(page, width, height)
             assert not errors, errors

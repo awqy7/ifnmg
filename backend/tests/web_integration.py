@@ -66,7 +66,7 @@ def server(command, directory, env, check):
 def demo_session(directory):
     # Importe o mesmo código em uma cópia sem .env e sem dados do usuário.
     from app.database import SessionLocal, engine
-    from app.models import Activity, Course, Notification, User
+    from app.models import Activity, Course, Material, Notification, User
     from app.routers.auth import create_access_token
     from app.services.datetime_utils import utc_now_naive
 
@@ -90,6 +90,10 @@ def demo_session(directory):
             Course(id="quimica", user_id="aluna", name="Química ambiental", moodle_id=1)
         )
         db.flush()
+        db.add(Material(
+            user_id="aluna", course_id="quimica", moodle_id="mod_47", topic_name="Química da água",
+            title="Leitura de apoio", content_text="Estude a escala de pH das amostras.", is_active=True,
+        ))
         for index, title in enumerate(
             ["Análise da água", "Relatório de campo", "Prática de laboratório"]
         ):
@@ -102,6 +106,10 @@ def demo_session(directory):
                     title=title,
                     activity_type="assign",
                     description="Compare os resultados das amostras.",
+                    raw_data={
+                        "opened_at": f"2025-11-{[10, 21, 9][index]:02d}T12:00:00Z",
+                        "topic_name": "Química da água",
+                    },
                     status="pending",
                     due_date=utc_now_naive() + timedelta(hours=[3, 48, 216][index]),
                 )
@@ -167,18 +175,24 @@ def exercise(url, token, captures):
         )
         page.on("response", response)
         page.reload()
-        page.get_by_text("Seu dia em 3 números").wait_for()
-        page.get_by_role("button", name="Ver minha agenda").click()
-        page.locator(".headline").wait_for()
+        expect(page.locator(".headline")).to_have_text("Química ambiental")
+        expect(page.locator(".study-assignment")).to_have_text("Relatório de campo")
+        expect(page.locator(".study-brief")).to_contain_text("Estude a escala de pH das amostras.")
+        expect(page.locator(".week-days")).to_be_hidden()
         page.wait_for_function("navigator.serviceWorker.controller !== null")
         print("OK • sessão local, agenda e service worker", flush=True)
         if captures:
-            page.locator(".columns-plan .entry").first.wait_for()
-            page.locator(".lead [role=img]").wait_for()
-            capture("agenda-celular")
+            capture("materia-celular")
             page.set_viewport_size({"width": 1440, "height": 960})
-            capture("agenda-desktop")
+            capture("materia-desktop")
             page.set_viewport_size({"width": 390, "height": 844})
+        page.get_by_role("button", name="Estudar agora").click()
+        expect(page.get_by_role("combobox", name="Disciplina", exact=True)).to_have_value("quimica")
+        assert "Relatório de campo" in page.get_by_label("Texto ou assunto").input_value()
+        page.go_back()
+        page.get_by_text("Agenda e prazos", exact=True).click()
+        expect(page.locator(".upcoming .entry").first).to_contain_text("Análise da água")
+        print("OK • matéria e material da última abertura, editor e agenda por urgência", flush=True)
         page.keyboard.press("Control+k")
         search = page.locator("#activity-search")
         expect(search).to_be_focused()

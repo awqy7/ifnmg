@@ -24,6 +24,8 @@ const ChatView = dynamic(() => import("@/components/chat/ChatView"), { loading: 
 const StudyToolsView = dynamic(() => import("@/components/study/StudyToolsView"), { loading: LazyLoading });
 const SettingsView = dynamic(() => import("@/components/settings/SettingsView"), { loading: LazyLoading });
 
+export type StudyStart = { courseId?: string; text: string };
+
 export type ViewType =
   | "home"
   | "atividades"
@@ -58,8 +60,10 @@ export default function Dashboard() {
 
   const list = useActivities();
   const [target, setTarget] = useState("");
+  const [studyStart, setStudyStart] = useState<StudyStart>();
   const [focusSearch, setFocusSearch] = useState(false);
-  const handleNavigate = useCallback((view: ViewType) => {
+  const handleNavigate = useCallback((view: ViewType, start?: StudyStart) => {
+    setStudyStart(start);
     setFocusSearch(false);
     if (view === "chat") {
       setChatInitialPrompt(undefined);
@@ -116,6 +120,7 @@ export default function Dashboard() {
     home: (
       <DashboardHome riskError={riskError} target={target} setTarget={setTarget} list={list}
         onNavigate={handleNavigate}
+        startStudy={start => handleNavigate("estudo", start)}
         openChat={openChat}
         openActivity={openActivityModal}
       />
@@ -123,7 +128,7 @@ export default function Dashboard() {
     atividades: <ActivitiesView list={list} focusSearch={focusSearch} openActivity={openActivityModal} />,
     cursos: <CoursesView openChat={openChat} />,
     chat: <ChatView initialPrompt={chatInitialPrompt} initialCourseId={chatInitialCourseId} />,
-    estudo: <StudyToolsView />,
+    estudo: <StudyToolsView initial={studyStart} />,
     configuracoes: <SettingsView />,
   };
 

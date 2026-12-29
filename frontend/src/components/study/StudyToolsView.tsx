@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useOffline } from "@/hooks/use-offline";
 import { chatApi, coursesApi } from "@/lib/api";
 
+import type { StudyStart } from "../dashboard/Dashboard";
 import DailyReview from "./DailyReview";
 import { grades, dailyQueue, midnight, reconcile, record, type Book } from "@/lib/sm2";
 
@@ -39,12 +40,12 @@ type Mode = keyof Library;
 const names = {cards:"flashcards", quiz:"simulado"};
 const letter = (i:number) => String.fromCharCode(65+i);
 
-export default function StudyToolsView() {
+export default function StudyToolsView({ initial }: { initial?: StudyStart }) {
   const {user} = useAuth();
-  return user ? <Study key={user.id} storageKey={`study:v1:${user.id}`}/> : null;
+  return user ? <Study initial={initial} key={user.id} storageKey={`study:v1:${user.id}`}/> : null;
 }
 
-function Study({storageKey}:{storageKey:string}) {
+function Study({storageKey, initial}:{storageKey:string; initial?: StudyStart}) {
   const offline = useOffline();
   const [library, setLibrary] = useState<Library>({});
   const [storageError, setStorageError] = useState("");
@@ -54,7 +55,8 @@ function Study({storageKey}:{storageKey:string}) {
   const [material,setMaterial] = useState("");
   const [reload,setReload] = useState(0);
   const [listState,setListState] = useState("loading");
-  const [text,setText] = useState("");
+  const [text,setText] = useState(initial?.text ?? "");
+  const initialCourse = useRef(initial?.courseId);
   const [mode,setMode] = useState<Mode>("cards");
   const [review,setReview] = useState<Mode | "daily">();
   const [back,setBack] = useState(false);
@@ -119,7 +121,12 @@ function Study({storageKey}:{storageKey:string}) {
     request.then(rows=>{
       if(!live) return;
       if(course) setMaterials(rows);
-      else setCourses(rows);
+      else {
+        setCourses(rows);
+        const selected = initialCourse.current;
+        if (selected && rows.some(row => row.id === selected)) setCourse(selected);
+        initialCourse.current = undefined;
+      }
       setListState(rows.length ? "ready" : "empty");
     }).catch(()=>{if(live) setListState("error");});
     return ()=>{live=false;};
@@ -228,14 +235,14 @@ function Study({storageKey}:{storageKey:string}) {
         </>}
     </>}
     {!review && <>
-      <section className="study-intro flex flex-wrap items-center justify-between gap-3">
+      {!initial && <section className="study-intro flex flex-wrap items-center justify-between gap-3">
         <div><Layers aria-hidden/><div>
           <h2>{!queue.length ? (cards ? "Revisão em dia" : "Sua primeira revisão") : queue.length === 1 ? "1 cartão para hoje" : queue.length + " cartões para hoje"}</h2>
           {!queue.length && <p className="text-grafite">{cards ? "Nenhum cartão para revisar hoje." : "Crie cartões com suas anotações para começar a revisar."}</p>}
         </div></div>
         {!!queue.length && <button className="primary" disabled={!!busy} onClick={()=>setReview("daily")}>Revisar hoje</button>}
-      </section>
-      {(cards || quiz) && <section><h2>Retomar</h2>
+      </section>}
+      {!initial && (cards || quiz) && <section><h2>Retomar</h2>
         {(["cards","quiz"] as const).map(k=>library[k] && <button key={k} disabled={!!busy} className="action w-full flex-wrap justify-between border-b border-linha text-left"
           onClick={()=>{setBack(false);setReview(k);}}>Abrir {names[k]} <span className="text-sm text-grafite">{library[k].date}</span></button>)}
       </section>}
@@ -257,14 +264,14 @@ function Study({storageKey}:{storageKey:string}) {
           {course && materials.length>0 && <>
             <label className="block">Material
               <select value={material} onChange={e=>{setMaterial(e.target.value);setError("");}}>
-                <option value="">Usar a disciplina inteira</option>
+                <option value="">{text.trim() ? "Usar o texto abaixo" : "Usar a disciplina inteira"}</option>
                 {materials.map(m=><option key={m.id} value={m.id}>{m.title}</option>)}
               </select>
             </label>
             {material && <button className="action" disabled={offline} onClick={extract}>Importar texto do arquivo (.txt ou .md)</button>}
           </>}
           <label className="block">Texto ou assunto
-            <textarea rows={5} value={text} onChange={e=>setText(e.target.value)} aria-invalid={text.length>30000}/>
+            <textarea rows={initial ? 7 : 5} value={text} onChange={e=>setText(e.target.value)} aria-invalid={text.length>30000}/>
           </label>
           <p className="text-sm text-grafite"><span className="tabular-nums">{text.length.toLocaleString("pt-BR")} / 30.000</span> caracteres. Para usar um PDF, cole o trecho aqui. Evite dados pessoais, pois o texto será enviado à IA.</p>
           {text.length>30000 && <p role="alert">Remova {text.length-30000} caracteres para gerar.</p>}

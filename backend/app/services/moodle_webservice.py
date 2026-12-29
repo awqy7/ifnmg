@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app.services.datetime_utils import utc_iso
+
 logger = logging.getLogger(__name__)
 
 # modnames que contam como ATIVIDADE (prazo/entrega/avaliação)
@@ -368,12 +370,16 @@ async def collect_course_data(ws: MoodleWebService, moodle_course_id: int) -> Di
 
     # Datas oficiais por cmid + instância de assign
     due_dates: Dict[int, datetime] = {}
+    openings: Dict[int, Optional[str]] = {}
     descriptions: Dict[int, str] = {}
     assignment_files: Dict[int, List[Dict]] = {}
     instance_details: Dict[int, Dict] = {}
 
     for assignment in assignments:
         cmid = assignment.get("cmid")
+        if cmid and "allowsubmissionsfromdate" in assignment:
+            opened = ts_to_datetime(assignment.get("allowsubmissionsfromdate"))
+            openings[cmid] = utc_iso(opened) if opened and opened.year > 2000 else None
         due = ts_to_datetime(assignment.get("duedate"))
         if cmid and due and due.year > 2000:
             due_dates[cmid] = due
@@ -447,6 +453,9 @@ async def collect_course_data(ws: MoodleWebService, moodle_course_id: int) -> Di
 
     for quiz in quizzes:
         cmid = quiz.get("coursemodule") or quiz.get("cmid")
+        if cmid and "timeopen" in quiz:
+            opened = ts_to_datetime(quiz.get("timeopen"))
+            openings[cmid] = utc_iso(opened) if opened and opened.year > 2000 else None
         due = ts_to_datetime(quiz.get("timeclose"))
         if cmid and due and due.year > 2000 and cmid not in due_dates:
             due_dates[cmid] = due
@@ -550,6 +559,8 @@ async def collect_course_data(ws: MoodleWebService, moodle_course_id: int) -> Di
                 if f.get("fileurl") and not (f["fileurl"] in seen_file_urls or seen_file_urls.add(f["fileurl"]))
             ]
 
+            if cmid in openings:
+                item["opened_at"] = openings[cmid]
             if modname in ACTIVITY_MODNAMES:
                 # Fóruns NÃO são atividades a entregar: não têm prazo, nota ou
                 # status de submissão. A única exceção são os fóruns de

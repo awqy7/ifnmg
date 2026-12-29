@@ -4,22 +4,30 @@ import { PushCard } from "@/components/Push";
 import { WeekOverview } from "./WeekOverview";
 import WeekPlan from "./WeekPlan";
 import { memo, useContext, useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { ViewType } from "./Dashboard";
+import type { StudyStart, ViewType } from "./Dashboard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSync } from "@/contexts/SyncContext";
 import { Activity, sortActivities, dailyPlan, deadline, weekly } from "@/lib/activity-order";
-import { Risks, RiskBadge } from "../activities/RiskBadge";
+import { Risks } from "../activities/RiskBadge";
 import type { Week } from "@/lib/coach";
-import { ActivityRow, fullDate } from "../activities/ActivityRow";
+import { ActivityRow, fullDate, statusLabel } from "../activities/ActivityRow";
 import { useOffline } from "@/hooks/use-offline";
 import { DeadlineClock } from "./DeadlineClock";
 import { Almanac } from "../layout/Almanac";
-import { CalendarDays, ArrowRight, Clock3, BookOpen, ListChecks } from "lucide-react";
+import { CalendarDays, ArrowRight, Clock3, BookOpen, ListChecks, MessageCircle, ChevronDown, FileText } from "lucide-react";
 import { briefingApi, dashboardApi } from "@/lib/api";
 import Markdown from "@/components/Markdown";
 
 import type { useActivities } from "@/hooks/use-activities";
 import { ActivityJournal } from "../activities/Journal";
+
+interface StudyActivity extends Activity {
+  course_id?: string;
+  opened_at?: string | null;
+  first_seen?: string | null;
+  topic?: string;
+  reading?: { title: string; excerpt: string } | null;
+}
 
 interface DashboardHomeProps {
   riskError: string;
@@ -27,17 +35,19 @@ interface DashboardHomeProps {
   target: string;
   setTarget: (value: string) => void;
   onNavigate: (view: ViewType) => void;
-  openChat: (courseId?: string) => void;
+  openChat: (courseId?: string, question?: string) => void;
+  startStudy: (start: StudyStart) => void;
   openActivity: (activityId: string, item?: Activity) => void;
 }
 
-export default function DashboardHome({ riskError, onNavigate, openChat, openActivity, list, target, setTarget }: DashboardHomeProps) {
+export default function DashboardHome({ riskError, onNavigate, openChat, startStudy, openActivity, list, target, setTarget }: DashboardHomeProps) {
   const { user } = useAuth();
   const { syncing } = useSync();
   const [briefing, setBriefing] = useState<any | null>(null);
   const [loadingBriefing, setLoadingBriefing] = useState(true);
   const [generatingBriefing, setGeneratingBriefing] = useState(false);
   const [pendingActivities, setPendingActivities] = useState<Activity[]>([]);
+  const [latest, setLatest] = useState<StudyActivity | null>();
   const [courses, setCourses] = useState<any[]>([]);
   const [dataError, setDataError] = useState<string | null>(null);
   const offline = useOffline();
@@ -55,12 +65,13 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
       const snapshot = await dashboardApi.getSnapshot();
       if (version !== briefingId.current) return;
       setBriefing(snapshot.briefing);
+      setLatest(snapshot.latest_activity);
       setPendingActivities(sortActivities<Activity>(snapshot.pending_activities || []));
       setReceived(new Date().toLocaleString("pt-BR"));
       setCourses(snapshot.courses || []);
     } catch (error) {
       if (version !== briefingId.current) return;
-      setDataError(error instanceof Error ? error.message : "Não foi possível carregar o painel.");
+      setDataError(error instanceof Error ? error.message : "Não foi possível carregar a matéria.");
     } finally {
       if (version === briefingId.current) setLoadingBriefing(false);
     }
@@ -108,8 +119,11 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
   const { pending, late, focus, next, upcoming } = useMemo(
     () => dailyPlan(items, risks, week, date), [items, risks, week, date],
   );
+  // Servidores anteriores e falhas do resumo ainda permitem consultar a lista local.
+  const study: StudyActivity | null | undefined = latest === undefined ? focus : latest;
   const due = deadline(focus?.due_date);
   const nextDue = deadline(next?.due_date);
+  const studyDue = deadline(study?.due_date);
 
   // O relógio, a prioridade e o calendário precisam virar juntos, inclusive ao reabrir a aba.
   useEffect(() => {
@@ -124,7 +138,8 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
         ? (elapsed > 0 ? 60_000 - elapsed % 60_000 : -elapsed % 60_000 || 1000)
         : 60_000;
       const midnight = new Date(now).setHours(24,0,0,0);
-      timer = window.setTimeout(refresh, Math.min(minute, midnight - now, nextDue > now ? nextDue - now : Infinity) + 10);
+      const deadlines = [nextDue, studyDue].filter(time => time > now);
+      timer = window.setTimeout(refresh, Math.min(minute, Math.min(midnight, ...deadlines) - now) + 10);
     }
     refresh();
     document.addEventListener("visibilitychange", refresh);
@@ -132,105 +147,89 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [due, nextDue]);
-  const [seen, setSeen] = useState<boolean>();
+  }, [due, nextDue, studyDue]);
   const heading = useRef<HTMLHeadingElement>(null);
-  const key = user && "ifnmg:welcome:" + user.id; // localStorage is scoped to the server origin.
+  const waiting = !received && (loadingBriefing || (!list.received && list.loading));
+  const agenda = focus ? [focus, ...upcoming] : [];
   useEffect(() => {
-    if (!key) return;
-    try { setSeen(localStorage.getItem(key) === "1"); }
-    catch { setSeen(false); }
-  }, [key]);
-  const waiting = seen === undefined || (!seen && syncing) ||
-    (!list.received && (list.loading || (!received && loadingBriefing)));
-  const ready = !waiting && !!(list.received || received);
-  useEffect(() => {
-    if (ready && document.activeElement === document.body) heading.current?.focus();
-  }, [ready, seen]);
+    if (!waiting && document.activeElement === document.body) heading.current?.focus();
+  }, [waiting]);
 
-  function finish() {
-    if (!key) return;
-    try { localStorage.setItem(key, "1"); } catch { /* Session only */ }
-    setSeen(true);
-    heading.current?.focus();
-  }
-
-  const hour = date.getHours();
-  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   return (
     <div className="journal front-page">
-      {seen && ready && <div className="greeting">
-        <p>{greeting}{user?.name?.trim() ? ", " + user.name.trim().split(/\s+/)[0] : ""}.</p>
-        <time dateTime={date.toISOString()}><CalendarDays size={17} aria-hidden/>
-          {date.toLocaleDateString("pt-BR", { weekday: "long", day:"numeric", month:"long" })}
-        </time>
-      </div>}
-      <div className={seen && ready && focus ? "cover priority" : "cover welcome"}>
-        {seen && ready && Number.isFinite(due) ? <DeadlineClock due={due} now={+date} /> : <Almanac />}
-        <div className="cover-copy">
-          {seen && ready && focus && <DeadlineLabel due={due} today={date} late={focus.status === "late"} />}
-          <h1 ref={heading} tabIndex={-1} className={seen && ready ? "headline" : "mb-5"}>
-            {!ready ? "Agenda de hoje" : !seen ? "Seu dia em 3 números" :
-              focus ? focus.title : "Nenhuma atividade em aberto."}
-          </h1>
-          {waiting && <p role="status">Atualizando atividades e prazos…</p>}
-          {(offline || (!list.received && list.error && dataError)) && <p role="alert">
-            {offline ? "Sem conexão. Reconecte-se para atualizar os prazos." : "Não foi possível atualizar as atividades."}
-            <button className="action" disabled={offline || list.loading} onClick={list.loadActivities}>Tentar novamente</button>
-          </p>}
-          {ready && !seen && <dl className="first-day mb-6 flex flex-wrap gap-x-8 gap-y-3 tabular-nums">
-            <div><dt>Pendentes</dt><dd>{pending}</dd></div>
-            <div><dt>Atrasadas</dt><dd>{late}</dd></div>
-            <div><dt>Próximo prazo</dt><dd>{next ? fullDate(next.due_date) : "Nenhum agendado"}</dd></div>
-          </dl>}
-        </div>
-        {ready && focus && <article className="lead">
-          {!seen && <h2>{focus.title}</h2>}
-          <div className="lead-meta">
-            <p><BookOpen size={16} aria-hidden/>{focus.course_name || "Disciplina IFNMG"}</p>
-            <RiskBadge id={focus.id} />
-          </div>
-          {(!Number.isFinite(due) || (!seen && focus !== next)) &&
-            <p className="lead-time"><Clock3 size={16} aria-hidden/>{fullDate(focus.due_date)}</p>}
-          {seen && <ActivityJournal id={focus.id} nextStep />}
-          <button className="primary" onClick={() => openActivity(focus.id, focus)}>
-            Abrir atividade <ArrowRight size={17} aria-hidden/>
-          </button>
-        </article>}
-        {ready && !seen && <button className="action gap-2" onClick={finish}>Ver minha agenda <ArrowRight size={17}/></button>}
-        {ready && seen && !focus && <button className="primary" onClick={()=>onNavigate("estudo")}>Ir para estudos <ArrowRight size={17}/></button>}
-      </div>
-      {ready && seen && <div className="columns-plan">
-        <section className="upcoming">
-          <div className="agenda-title">
-            <h2><ListChecks size={22} aria-hidden />Na sequência</h2>
-            <button className="action" aria-label="Ver todas as atividades" onClick={() => onNavigate("atividades")}>
-              Ver todas <ArrowRight size={16}/>
-            </button>
-          </div>
-          {upcoming.map(item =>
-            <ActivityRow key={item.id} item={item} today={date} open={openActivity} />)}
-          {!upcoming.length &&
-            <p className="text-grafite">Nenhum outro prazo em aberto.</p>}
-        </section>
-        {list.received ? <WeekOverview today={date} items={list.activities} open={openActivity} /> :
-          <section className="week-view">
-            <h2><CalendarDays size={21} aria-hidden />Esta semana</h2>
-            <p role="status" className="mt-4">{list.loading ? "Carregando a semana…" :
-              "A lista completa de atividades está indisponível."}</p>
-            {!list.loading && <button className="action" disabled={offline} onClick={list.loadActivities}>
-              Recarregar semana
-            </button>}
-          </section>}
-      </div>}
-      <div hidden={!seen}>
-      {ready && seen && !offline && <PushCard />}
-      <details className="mt-5 border-t border-linha">
-      <summary className="cursor-pointer py-4 font-semibold text-campus">Ver mais · Semana, metas, resumo e tutor</summary>
-      {riskError && <p role="status">Riscos indisponíveis. {riskError} Recarregue a página para tentar novamente.</p>}
-      {dataError && <p role="alert">{dataError} {received && "Consulta de " + received}
-        <button className="action" disabled={offline || loadingBriefing} onClick={loadData}>Tentar novamente</button>
+      {(dataError || offline) && <p role="alert">
+        {offline ? "Sem conexão. Os dados podem estar desatualizados." : dataError}
+        {received && " Última consulta em " + received + "."}
+        {!offline && <button className="action ml-2" disabled={loadingBriefing} onClick={loadData}>Tentar novamente</button>}
       </p>}
+      {waiting ? <p className="py-6 text-grafite" role="status">Buscando a última atividade…</p> :
+        study ? <>
+          <div className="cover priority">
+            <Almanac />
+            <div className="cover-copy">
+              <div className="release">
+                <BookOpen size={17} aria-hidden/>
+                {latest ? "Última atividade" : "Atividade em foco"}
+              </div>
+              <h1 ref={heading} tabIndex={-1} className="headline">{study.course_name}</h1>
+              <p className="study-assignment">{study.title}</p>
+            </div>
+            <div className="lead">
+              <div className="study-dates">
+                <ReleaseDate activity={study} today={date} />
+                {study.status === "pending" || study.status === "late"
+                  ? <DeadlineLabel due={studyDue} today={date} value={study.due_date} />
+                  : <span>{statusLabel(study.status)}</span>}
+              </div>
+              <button className="action" onClick={() => openActivity(study.id, study)}>
+                Abrir atividade <ArrowRight size={16} aria-hidden/>
+              </button>
+            </div>
+          </div>
+          <StudyBrief activity={study} startStudy={startStudy} openChat={openChat}/>
+        </> : <div className="cover welcome">
+          <Almanac />
+          <div className="cover-copy">
+            <h1 ref={heading} tabIndex={-1} className="headline">
+              {syncing ? "Buscando suas atividades…" : dataError ? "Matéria indisponível" : "Nenhuma atividade disponível."}
+            </h1>
+          </div>
+          <button className="primary" onClick={()=>onNavigate("estudo")}>Ir para estudos <ArrowRight size={17}/></button>
+        </div>}
+      {syncing && study && <p role="status" className="mt-4 text-grafite">Sincronizando com o Virtual2…</p>}
+      <details className="agenda-more">
+        <summary><CalendarDays size={20} aria-hidden/>Agenda e prazos<ChevronDown size={18} aria-hidden/></summary>
+        <div className="columns-plan">
+          <section className="upcoming">
+            <div className="agenda-title">
+              <h2><ListChecks size={22} aria-hidden />Pendências</h2>
+              <button className="action" aria-label="Ver todas as atividades" onClick={() => onNavigate("atividades")}>
+                Ver todas <ArrowRight size={16}/>
+              </button>
+            </div>
+            {agenda.map(item =>
+              <ActivityRow key={item.id} item={item} today={date} open={openActivity} />)}
+            {!agenda.length && !list.loading && !list.error && <p className="text-grafite">Nenhuma atividade em aberto.</p>}
+          </section>
+          {list.received ? <WeekOverview today={date} items={list.activities} open={openActivity} /> :
+            <section className="week-view">
+              <h2><CalendarDays size={21} aria-hidden />Esta semana</h2>
+              <p role="status" className="mt-4">{list.loading ? "Carregando a semana…" :
+                "A lista completa de atividades está indisponível."}</p>
+              {!list.loading && <button className="action" disabled={offline} onClick={list.loadActivities}>
+                Recarregar semana
+              </button>}
+            </section>}
+        </div>
+        {focus && Number.isFinite(due) && <div className="agenda-clock">
+          <DeadlineClock due={due} now={+date} />
+          <div><strong>{focus.title}</strong><p>{fullDate(focus.due_date)}</p></div>
+        </div>}
+      </details>
+      <details className="agenda-more">
+      <summary><ListChecks size={20} aria-hidden/>Plano semanal e metas<ChevronDown size={18} aria-hidden/></summary>
+      {!offline && <PushCard />}
+      {riskError && <p role="status">Riscos indisponíveis. {riskError} Recarregue a página para tentar novamente.</p>}
       <WeeklyGoal target={target} setTarget={setTarget} list={list} today={new Date(date).setHours(0,0,0,0)} />
       <WeekPlan onWeek={setWeek} open={openActivity} />
       {received && <>
@@ -273,13 +272,64 @@ export default function DashboardHome({ riskError, onNavigate, openChat, openAct
         </section>
       </>}
       </details>
-      </div>
     </div>
   );
 }
 
-function DeadlineLabel({ due, today, late }: { due: number; today: Date; late: boolean }) {
-  if (!Number.isFinite(due)) return <p className={late ? "due-label overdue" : "due-label"}>{late ? "Em atraso" : "Em foco"}</p>;
+function StudyBrief({ activity, startStudy, openChat }: {
+  activity: StudyActivity;
+} & Pick<DashboardHomeProps, "startStudy" | "openChat">) {
+  const { title, course_id, course_name, topic, reading } = activity;
+  const description = activity.description?.trim();
+  const subject = topic && topic !== title ? topic : "";
+  const excerpt = reading?.excerpt !== description ? reading?.excerpt : "";
+  const text = [[subject, title].filter(Boolean).join(" · "), description, excerpt || reading?.title].filter(Boolean).join("\n\n");
+  return <section className="study-brief" aria-labelledby="study-heading">
+    <h2 id="study-heading">O que estudar</h2>
+    {subject && <h3>{subject}</h3>}
+    {description && <p>{description}</p>}
+    {reading && (excerpt || reading.title !== subject) &&
+      <div className="study-reading">
+        <FileText size={20} aria-hidden />
+        <div>
+          <strong>{reading.title === subject ? "Resumo do tópico" : reading.title}</strong>
+          {excerpt && <p>{excerpt}</p>}
+        </div>
+      </div>}
+    {!description && !excerpt && <p className="text-grafite">
+      {reading ? "Comece pelo material indicado e confira as instruções na atividade."
+        : "Ainda não há enunciado ou leitura para este tópico. Abra a atividade para conferir as instruções."}
+    </p>}
+    {(activity.status === "pending" || activity.status === "late") && <ActivityJournal id={activity.id} nextStep/>}
+    <div className="study-actions">
+      <button className="primary" onClick={() => startStudy({ courseId: course_id, text })}>
+        Estudar agora <ArrowRight size={18} aria-hidden/>
+      </button>
+      <button className="action" onClick={() => openChat(course_id,
+        `O que preciso revisar em ${course_name} para a atividade “${title}”${subject ? " sobre " + subject : ""}? Me ajude a praticar com exemplos.`)}>
+        <MessageCircle size={18} aria-hidden/>Perguntar ao tutor
+      </button>
+    </div>
+  </section>;
+}
+
+function ReleaseDate({ activity, today }: { activity: StudyActivity; today: Date }) {
+  const time = deadline(activity.opened_at ?? activity.first_seen);
+  if (!Number.isFinite(time)) return null;
+  const date = new Date(time);
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const day = date.toDateString() === today.toDateString() ? "hoje"
+    : date.toDateString() === yesterday.toDateString() ? "ontem"
+    : "em " + date.toLocaleDateString("pt-BR", {day:"2-digit", month:"2-digit",
+      year:date.getFullYear() === today.getFullYear() ? undefined : "numeric"});
+  return <time dateTime={date.toISOString()} title={fullDate(date.toISOString())}>
+    {activity.opened_at ? "Aberta" : "Detectada"} {day}
+  </time>;
+}
+
+function DeadlineLabel({ due, today, value }: { due: number; today: Date; value: string | null }) {
+  if (!Number.isFinite(due)) return <p className="due-label">{fullDate(value)}</p>;
   const end = new Date(due);
   const tomorrow = new Date(today);
   tomorrow.setDate(today.getDate() + 1);

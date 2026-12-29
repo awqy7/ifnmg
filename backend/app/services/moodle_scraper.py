@@ -15,7 +15,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.config import settings
-from app.services.datetime_utils import SAO_PAULO, UTC, to_utc_naive
+from app.services.datetime_utils import SAO_PAULO, UTC, to_utc_naive, utc_iso
 
 logger = logging.getLogger(__name__)
 MOODLE_BASE = settings.MOODLE_BASE_URL.rstrip("/")
@@ -78,6 +78,8 @@ class MoodleScraper:
             except ValueError:
                 continue
 
+        # Ex. "sexta-feira, 9 de janeiro de 2026, 12:00".
+        clean_text = clean_text.replace(" de ", " ")
         # Regex para extrair dia, mes, ano, hora, min
         match = re.search(r"(\d{1,2})[/\-\s](\d{1,2})[/\-\s](\d{4})(?:[,\s]+(\d{1,2}):(\d{2}))?", clean_text)
         if match:
@@ -496,15 +498,28 @@ class MoodleScraper:
                         )
                         short_desc = content_el.get_text(strip=True) if content_el else ""
 
-                        due_date = None
+                        opened_at = due_date = None
                         due_el = mod.select_one(
                             ".activity-dates, .duedate, "
                             "[data-region='activity-dates'], .badge[data-region='duedate']"
                         )
                         if due_el:
-                            parsed = self._parse_moodle_date(due_el.get_text())
-                            if parsed:
-                                due_date = parsed.isoformat()
+                            # O Moodle exibe a abertura e a entrega no mesmo bloco.
+                            parts = re.split(
+                                r"\b(abertura|abre|abert[oa]|início|opens?|opened|"
+                                r"vencimento|vence|data de entrega|prazo|fechamento|fecha|"
+                                r"encerramento|closes?|closed|due)\s*:\s*",
+                                due_el.get_text(" ", strip=True), flags=re.I,
+                            )
+                            dates = zip(parts[1::2], parts[2::2]) if len(parts) > 1 else [("due", parts[0])]
+                            for label, value in dates:
+                                parsed = self._parse_moodle_date(value)
+                                if not parsed:
+                                    continue
+                                if label.lower().startswith(("ab", "início", "open")):
+                                    opened_at = utc_iso(parsed)
+                                else:
+                                    due_date = parsed.isoformat()
 
                         moodle_id_match = re.search(r"id=(\d+)", href)
                         mid = (
@@ -563,6 +578,8 @@ class MoodleScraper:
                         }
 
                         if is_activity:
+                            if opened_at:
+                                item["opened_at"] = opened_at
                             activities.append(item)
                         else:
                             materials.append(item)

@@ -1,15 +1,25 @@
-# IFNMG Assistente · Agenda
+# IFNMG Assistente · Estudo da matéria
 
-A tela inicial responde a duas perguntas. Qual atividade precisa de atenção e quanto tempo falta para a entrega? O título, o prazo absoluto e o botão de abrir a atividade ficam juntos. O mostrador dá uma segunda leitura do prazo. O livro de páginas verdes identifica o aplicativo na entrada, na navegação e no tutor.
+A tela Hoje apresenta a disciplina da última atividade assim que a pessoa entra, inclusive na primeira visita. O nome da matéria é o título principal. Abaixo dele aparecem a atividade, a abertura ou detecção e a entrega. O livro verde é a mesma ilustração da tela de entrada.
+
+## O que estudar
+
+O campo `latest_activity` de `/api/dashboard` vem do banco local, sem nova chamada ao Virtual2 ou ao tutor. A seleção considera atividades do usuário em disciplinas ativas, mesmo as já entregues. Ignora atividades removidas, ocultas e com abertura futura. A abertura mais recente tem prioridade. Empates e ausência de aberturas conhecidas usam a primeira detecção. O rótulo “Detectada” indica que a ordem é aproximada, especialmente na primeira sincronização de uma turma. Um servidor antigo ou uma falha da consulta permite exibir uma “Atividade em foco” pela agenda disponível.
+
+A sincronização guarda a abertura em UTC nos metadados existentes. Usa a [abertura das tarefas](https://github.com/moodle/moodle/blob/MOODLE_405_STABLE/mod/assign/externallib.php) e a [abertura dos questionários](https://github.com/moodle/moodle/blob/MOODLE_405_STABLE/mod/quiz/classes/external.php) do Moodle, quando informadas. A coleta HTML também separa as datas de abertura e vencimento. Registros anteriores ganham esses dados na próxima sincronização que os trouxer. A data de abertura pode diferir do instante da publicação.
+
+O resumo combina o tópico, um trecho do enunciado ou do anexo extraído e uma leitura ativa da mesma disciplina e seção. Sem conteúdo, a tela orienta a consultar a atividade. “Estudar agora” leva o texto editável à preparação de flashcards ou simulado. “Perguntar ao tutor” prepara uma pergunta sobre a atividade. Gerar ou enviar depende de uma ação do estudante.
+
+“Agenda e prazos” reúne a fila de pendências por urgência, o calendário e o tempo até o prazo prioritário. “Plano semanal e metas” reúne o planejamento, o resumo do dia e as demais ferramentas.
 
 ## Sistema visual
 
 - O fundo preto `#090B0A` combina com as superfícies cinza `#151816` e `#222623`. O texto principal usa `#F4F6F4`. O verde claro `#B6F8C3` destaca a ação principal, a navegação ativa, a seleção do calendário e o tempo que resta. Um prazo vencido usa texto explícito e o anel fica vazio. A interface usa texto e ícones para distinguir estados. O tema claro usa um verde mais escuro para leitura sobre fundo claro. As escolhas Claro, Escuro e Sistema continuam disponíveis em Ajustes.
 - O Safari usa a família do sistema e a variante arredondada nos números do mostrador quando disponível. Nos demais navegadores, Inter variável é fornecida no pacote. Os títulos usam pesos entre 675 e 720. O app não distribui a fonte da Apple.
 - A malha de espaçamento usa passos de 4 e 8 pixels. As listas agrupam linhas com divisórias. Os cantos vão de 14 px nos campos a 28 px no destaque principal. As ações de navegação e do calendário reservam pelo menos 44 por 44 pixels CSS. A barra inferior tem espaço próprio e considera a área de gestos. No desktop a navegação lateral pode ser recolhida.
-- O anel mede as últimas 24 horas. Acima desse intervalo, fica completo e o texto informa dias e horas. Um prazo vencido aparece como “Em atraso”. Uma data ausente ou inválida deixa o mostrador fora da tela. A saudação, a prioridade, o mostrador, a lista e o calendário usam o relógio local. A agenda pausa as atualizações quando a aba é ocultada e recalcula ao voltar. A situação oficial da entrega permanece sob controle do Virtual2.
-- O calendário destaca o dia atual em cinza e a seleção em verde. Ao fechar os detalhes, o foco volta para o dia selecionado. Pontos indicam atividades com prazo. Toque num dia para consultar as atividades, inclusive as concluídas. Toque novamente ou use o botão de fechar para retornar ao progresso. A meta configurável permanece em Ver mais. O calendário usa o fuso local do aparelho. Os horários de silêncio são de Brasília.
-- A agenda mostra o primeiro item ainda aberto da checklist da atividade prioritária. Uma alteração salva no aparelho atualiza a prévia ao fechar a ficha. A lista “Na sequência” mostra até três outras atividades e dá espaço ao próximo prazo válido mesmo se houver vários atrasos. Quando tudo estiver resolvido, há um atalho para Estudos.
+- O anel mede as últimas 24 horas. Acima desse intervalo, fica completo e o texto informa dias e horas. Um prazo vencido aparece como “Em atraso”. Uma data ausente ou inválida deixa o mostrador fora da tela. A abertura, a prioridade, o mostrador, a lista e o calendário usam o relógio local. A agenda pausa as atualizações quando a aba é ocultada e recalcula ao voltar. A situação oficial da entrega permanece sob controle do Virtual2.
+- O calendário destaca o dia atual em cinza e a seleção em verde. Ao fechar os detalhes, o foco volta para o dia selecionado. Pontos indicam atividades com prazo. Toque num dia para consultar as atividades, inclusive as concluídas. Toque novamente ou use o botão de fechar para retornar ao progresso. A meta configurável fica em Plano semanal e metas. O calendário usa o fuso local do aparelho. Os horários de silêncio são de Brasília.
+- O resumo mostra o primeiro item pendente da checklist local quando a atividade está em aberto. A fila da agenda inclui a prioridade e até três outras atividades, com espaço para um prazo futuro mesmo se houver vários atrasos.
 - Na tela Atividades a busca vem antes dos filtros de disciplina e situação. Ctrl ou Cmd com K abre a busca. O foco visível, o movimento reduzido e a navegação por teclado fazem parte do contrato de uso. A prioridade continua em `src/lib/activity-order.ts`.
 
 ## Referências
@@ -51,6 +61,6 @@ python backend/tests/web_integration.py
 
 O ensaio prepara uma cópia temporária dos fontes, compila o Next.js com o endereço local da API e sobe os dois serviços em portas de loopback. A API cria as tabelas e aplica as migrações em um SQLite novo. O teste cria uma aluna fictícia, usa a função de sessão do backend e guarda o cookie em um contexto privado do Chromium. O processo só escreve na cópia de teste e, se solicitado, na pasta de capturas.
 
-O fluxo cobre a recusa de acesso anônimo, primeiro acesso com a sessão de teste, busca, notas e checklist, conclusão informada, exportação ICS, leitura de avisos, persistência e restauração de horários após recarregar, WebSocket autenticado, tema persistente e saída. O navegador registra o service worker. O ensaio não envia atividades ou mensagens, não valida o login do Virtual2 e não dispara notificações push externas.
+O fluxo cobre a recusa de acesso anônimo, primeiro acesso com a sessão de teste, matéria mais recente com prazo posterior ao da tarefa mais urgente, preparação do estudo, busca, notas e checklist, conclusão informada, exportação ICS, leitura de avisos, persistência e restauração de horários após recarregar, WebSocket autenticado, tema persistente e saída. O navegador registra o service worker. O ensaio não envia atividades ou mensagens, não valida o login do Virtual2 e não dispara notificações push externas.
 
 Para salvar prévias com dados fictícios, acrescente `--capturas CAMINHO` indicando uma pasta que ainda não exista. Os serviços e o banco temporário são descartados ao terminar.
