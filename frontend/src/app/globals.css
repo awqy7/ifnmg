@@ -167,9 +167,10 @@ button:disabled { cursor:not-allowed; opacity:.64; }
 }
 @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
   .bottom-links {
-    background:linear-gradient(162deg,#ffffff16,#ffffff04 54%,#ffffff0d),color-mix(in srgb,var(--papel) 55%,transparent);
-    -webkit-backdrop-filter:blur(8px) saturate(175%) brightness(.72);
-    backdrop-filter:blur(8px) saturate(175%) brightness(.72);
+    /* A tinta mantém o contraste mesmo quando o navegador não compõe o desfoque. */
+    background:linear-gradient(162deg,#ffffff16,#ffffff04 54%,#ffffff0d),color-mix(in srgb,var(--papel) 70%,transparent);
+    -webkit-backdrop-filter:blur(8px) saturate(175%);
+    backdrop-filter:blur(8px) saturate(175%);
   }
 }
 .nav-lens {
@@ -386,6 +387,9 @@ button:disabled { cursor:not-allowed; opacity:.64; }
   .due-label svg { width:14px; }
   .lead .action { font-size:.75rem; padding-inline:.6rem; gap:.2rem; }
   .lead .action svg { display:none; }
+  .study-actions { margin-top:.625rem; }
+  .study-brief h2 { margin-bottom:.5rem; }
+  .journal .study-brief { margin-top:.75rem; }
   .cover { padding:1rem; }
   .journal .study-brief { padding:1rem; }
 }
